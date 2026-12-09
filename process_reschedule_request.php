@@ -4,13 +4,13 @@ require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/appointment_reschedule.php';
 
 if (!isLoggedIn()) {
-    header('Location: index.php');
+    header('Location: index');
     exit();
 }
 
 $currentUser = getCurrentUser();
 $userRole = (string) ($currentUser['role'] ?? '');
-$appointmentPage = $userRole === 'doctor' ? 'doctor_view_appointments.php' : 'admin_view_appointments.php';
+$appointmentPage = $userRole === 'doctor' ? 'doctor_view_appointments' : 'admin_view_appointments';
 $returnUrl = trim((string) ($_POST['return_url'] ?? $appointmentPage));
 if ($returnUrl === '' || preg_match('/^(https?:)?\/\//i', $returnUrl) || strpos($returnUrl, "\n") !== false || strpos($returnUrl, "\r") !== false) {
     $returnUrl = $appointmentPage;

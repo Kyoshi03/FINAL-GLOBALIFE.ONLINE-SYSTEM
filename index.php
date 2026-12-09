@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['portal_login'])) {
 
 $isPatientLoggedIn = $currentUser && $currentUser['role'] === 'patient';
 $isLoggedInOnHome = $currentUser !== null;
-$currentUserDashboard = $currentUser ? dashboardForRole($currentUser['role']) : 'index.php';
+$currentUserDashboard = $currentUser ? dashboardForRole($currentUser['role']) : '/';
 $publicLoginHref = '#patient-login';
 $pageTitle = "Globalife Medical Appointment System";
 require_once __DIR__ . '/includes/clinic_info.php';
@@ -1134,11 +1134,11 @@ $additionalScripts = '
         const passwordToggle = document.querySelector("[data-password-toggle]");
         const registrationModal = document.getElementById("registration-modal");
         const registrationFrame = document.getElementById("registration-frame");
-        const registrationTriggers = document.querySelectorAll("a[href^=\"register_patient.php\"]");
+        const registrationTriggers = document.querySelectorAll("a[href^=\"register_patient\"]");
         const registrationCloseTriggers = document.querySelectorAll("[data-register-close]");
         const forgotPasswordModal = document.getElementById("forgot-password-modal");
         const forgotPasswordFrame = document.getElementById("forgot-password-frame");
-        const forgotPasswordTriggers = document.querySelectorAll("a[href^=\"forgot_password.php\"]");
+        const forgotPasswordTriggers = document.querySelectorAll("a[href^=\"forgot_password\"]");
         const forgotPasswordCloseTriggers = document.querySelectorAll("[data-forgot-close]");
         const verificationModal = document.getElementById("verification-modal");
         const verificationFrame = document.getElementById("verification-frame");
@@ -1281,12 +1281,12 @@ $additionalScripts = '
                 closeVerificationModal();
             }
 
-            if (framePath(registrationFrame).indexOf("verify_patient_email.php") !== -1) {
-                registrationFrame.setAttribute("src", "register_patient.php?modal=1");
+            if (framePath(registrationFrame).indexOf("verify_patient_email") !== -1) {
+                registrationFrame.setAttribute("src", "register_patient?modal=1");
             }
 
             if (!registrationFrame.getAttribute("src")) {
-                registrationFrame.setAttribute("src", "register_patient.php?modal=1");
+                registrationFrame.setAttribute("src", "register_patient?modal=1");
             }
             registrationModal.classList.add("is-open");
             registrationModal.setAttribute("aria-hidden", "false");
@@ -1324,7 +1324,7 @@ $additionalScripts = '
             } catch (error) {
                 verificationUrl = "";
             }
-            if (!verificationUrl || framePath(registrationFrame).indexOf("verify_patient_email.php") === -1) {
+            if (!verificationUrl || framePath(registrationFrame).indexOf("verify_patient_email") === -1) {
                 return;
             }
 
@@ -1401,7 +1401,7 @@ $additionalScripts = '
             }
 
             if (!forgotPasswordFrame.getAttribute("src")) {
-                forgotPasswordFrame.setAttribute("src", "forgot_password.php?modal=1&v=2");
+                forgotPasswordFrame.setAttribute("src", "forgot_password?modal=1&v=2");
             }
             forgotPasswordModal.classList.add("is-open");
             forgotPasswordModal.setAttribute("aria-hidden", "false");
@@ -1479,7 +1479,7 @@ $additionalScripts = '
         if (registrationFrame) {
             registrationFrame.addEventListener("load", function () {
                 const path = framePath(registrationFrame);
-                if (path.indexOf("verify_patient_email.php") !== -1) {
+                if (path.indexOf("verify_patient_email") !== -1) {
                     openVerificationModalFromRegistration();
                 }
             });
@@ -1488,7 +1488,7 @@ $additionalScripts = '
         if (verificationFrame) {
             verificationFrame.addEventListener("load", function () {
                 const path = framePath(verificationFrame);
-                if (path.indexOf("register_patient.php") !== -1 && verificationModal && verificationModal.classList.contains("is-open")) {
+                if (path.indexOf("register_patient") !== -1 && verificationModal && verificationModal.classList.contains("is-open")) {
                     let verificationUrl = null;
                     try {
                         verificationUrl = new URL(verificationFrame.contentWindow.location.href, window.location.href);
@@ -1703,7 +1703,7 @@ include 'includes/header.php';
                 <div class="visit-step-card">
                     <span class="visit-step-num">1</span>
                     <h4>Create your account</h4>
-                    <p>First-time visitors should <a href="register_patient.php">Sign Up</a> with correct personal details, email, and mobile number.</p>
+                    <p>First-time visitors should <a href="register_patient">Sign Up</a> with correct personal details, email, and mobile number.</p>
                 </div>
                 <div class="visit-step-card">
                     <span class="visit-step-num">2</span>
@@ -1774,7 +1774,7 @@ include 'includes/header.php';
                 </p>
             </div>
             <div class="contact-actions">
-                <a href="register_patient.php" class="secondary-btn">Sign Up</a>
+                <a href="register_patient" class="secondary-btn">Sign Up</a>
                 <a href="#patient-login" class="cta-btn">Log In &amp; Book</a>
             </div>
         </div>
@@ -1818,7 +1818,7 @@ include 'includes/header.php';
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/>
                             </svg>
                         </span>
-                        <span>New here? <a href="register_patient.php" style="color:#0077b6;font-weight:700;">Sign Up</a> first before booking online</span>
+                        <span>New here? <a href="register_patient" style="color:#0077b6;font-weight:700;">Sign Up</a> first before booking online</span>
                     </li>
                     <li>
                         <span class="clinic-mark" aria-hidden="true">
@@ -1841,7 +1841,7 @@ include 'includes/header.php';
                     <div class="patient-ready-actions">
                         <a href="<?php echo htmlspecialchars($currentUserDashboard); ?>" class="cta-btn">Go to Dashboard</a>
                         <?php if ($isPatientLoggedIn): ?>
-                            <a href="book_appointment.php?start=1" class="secondary-btn">Book Appointment</a>
+                            <a href="book_appointment?start=1" class="secondary-btn">Book Appointment</a>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -1862,7 +1862,7 @@ include 'includes/header.php';
                     <?php endif; ?>
                     <div id="patient-login-success" class="login-alert success" role="status" hidden></div>
 
-                    <form method="POST" action="index.php" class="patient-login-form">
+                    <form method="POST" action="index" class="patient-login-form">
                         <input type="hidden" name="portal_login" value="1">
 
                         <div class="patient-form-group">
@@ -1900,7 +1900,7 @@ include 'includes/header.php';
                     </form>
 
                     <div class="login-panel-links">
-                        <span><a href="forgot_password.php">Forgot password?</a></span>
+                        <span><a href="forgot_password">Forgot password?</a></span>
                     </div>
                 </div>
             <?php endif; ?>

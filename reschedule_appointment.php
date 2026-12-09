@@ -4,17 +4,17 @@ require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/appointment_reschedule.php';
 
 if (!isLoggedIn()) {
-    header('Location: index.php');
+    header('Location: index');
     exit();
 }
 
 $currentUser = getCurrentUser();
 $userRole = (string) ($currentUser['role'] ?? '');
 $appointmentPage = [
-    'admin' => 'admin_view_appointments.php',
-    'doctor' => 'doctor_view_appointments.php',
-    'patient' => 'patients_view_appointments.php',
-][$userRole] ?? 'index.php';
+    'admin' => 'admin_view_appointments',
+    'doctor' => 'doctor_view_appointments',
+    'patient' => 'patients_view_appointments',
+][$userRole] ?? 'index';
 
 function reschedule_finish(?mysqli $conn, string $returnUrl, bool $ok, string $message): void {
     if ($conn) $conn->close();

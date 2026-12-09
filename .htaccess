@@ -2,7 +2,34 @@ DirectoryIndex index.php
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^index\.html?$ index.php [R=302,L]
+
+    # Use clean public URLs while keeping the existing PHP entry points.
+    # THE_REQUEST prevents an internal rewrite from redirecting back to itself.
+    RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$
+    RewriteCond %{THE_REQUEST} \s/+(.*/)?index\.php(?:[?\s]) [NC]
+    RewriteCond %{REQUEST_URI} ^(.*/)(?:index)\.php$ [NC]
+    RewriteRule ^index\.php$ %1 [R=301,L,NE]
+
+    RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$
+    RewriteCond %{THE_REQUEST} \s/+(.*/)?index(?:[?\s]) [NC]
+    RewriteCond %{REQUEST_URI} ^(.*/)(?:index)/?$ [NC]
+    RewriteRule ^index/?$ %1 [R=301,L,NE]
+
+    RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$
+    RewriteCond %{THE_REQUEST} \s/+(.+?)\.php(?:[?\s]) [NC]
+    RewriteCond %{REQUEST_URI} ^(.*/)([^/]+)\.php$ [NC]
+    RewriteRule ^(.+)\.php$ %1%2 [R=301,L,NE]
+
+    RewriteCond %{REQUEST_URI} ^(.*/)(?:index)\.html?$ [NC]
+    RewriteRule ^index\.html?$ %1 [R=301,L,NE]
+
+    # Resolve /page to page.php only when the extensionless path is not a
+    # real file or directory. Existing assets and protected directories keep
+    # their normal behavior.
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteCond %{REQUEST_FILENAME}.php -f
+    RewriteRule ^(.+?)/?$ $1.php [L]
 </IfModule>
 
 <IfModule mod_negotiation.c>

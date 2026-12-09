@@ -13,7 +13,7 @@ $staffId = (int) ($currentUser['id'] ?? 0);
 $patientId = (int) ($_GET['id'] ?? 0);
 $appointmentId = (int) ($_GET['appointment_id'] ?? 0);
 if ($patientId <= 0) {
-    header('Location: doctor_patients.php');
+    header('Location: doctor_patients');
     exit;
 }
 
@@ -60,12 +60,12 @@ $patient = $st->get_result()->fetch_assoc();
 $st->close();
 if (!$patient) {
     $conn->close();
-    header('Location: doctor_patients.php');
+    header('Location: doctor_patients');
     exit;
 }
 if ($isDoctor && !doctor_patient_doctor_can_access_patient($conn, $staffId, $patientId, $appointmentId)) {
     $conn->close();
-    header('Location: doctor_patients.php');
+    header('Location: doctor_patients');
     exit;
 }
 
@@ -180,7 +180,7 @@ document.addEventListener("DOMContentLoaded", function () {
 include 'includes/header.php';
 ?>
 <div class="pv-wrap">
-  <a href="doctor_patients.php" style="display:inline-block;margin-bottom:10px;color:#0077b6;font-weight:700;text-decoration:none;">← Back to patient list</a>
+  <a href="doctor_patients" style="display:inline-block;margin-bottom:10px;color:#0077b6;font-weight:700;text-decoration:none;">← Back to patient list</a>
   <?php if ($message): ?><div class="ok"><?php echo htmlspecialchars($message); ?></div><?php endif; ?>
   <?php if ($error): ?><div class="er"><?php echo htmlspecialchars($error); ?></div><?php endif; ?>
   <div class="pv-head">
@@ -230,8 +230,8 @@ include 'includes/header.php';
             <small style="color:#666"> - <?php echo htmlspecialchars($r['author_name'] ?? ''); ?> - <?php echo htmlspecialchars($r['created_at']); ?></small>
             <?php doctor_medical_render_sections($r); ?>
             <div style="margin-top:8px;display:flex;gap:8px;flex-wrap:wrap">
-              <a class="btn" style="padding:8px 12px;font-size:0.85rem;background:#eef7ff;color:#0b4f80" href="doctor_export.php?type=medical&amp;id=<?php echo (int)$r['id']; ?>&amp;action=print" target="_blank" rel="noopener">Print</a>
-              <a class="btn" style="padding:8px 12px;font-size:0.85rem;background:#fff;color:#0b4f80;border:1px solid #d4e6f5" href="doctor_export.php?type=medical&amp;id=<?php echo (int)$r['id']; ?>&amp;action=download">Download</a>
+              <a class="btn" style="padding:8px 12px;font-size:0.85rem;background:#eef7ff;color:#0b4f80" href="doctor_export?type=medical&amp;id=<?php echo (int)$r['id']; ?>&amp;action=print" target="_blank" rel="noopener">Print</a>
+              <a class="btn" style="padding:8px 12px;font-size:0.85rem;background:#fff;color:#0b4f80;border:1px solid #d4e6f5" href="doctor_export?type=medical&amp;id=<?php echo (int)$r['id']; ?>&amp;action=download">Download</a>
             </div>
           </div>
         <?php endforeach; ?>

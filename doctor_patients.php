@@ -290,7 +290,7 @@ function np_page_url(int $page, string $q): string {
     if ($q !== '') {
         $query['q'] = $q;
     }
-    return 'doctor_patients.php?' . http_build_query($query);
+    return 'doctor_patients?' . http_build_query($query);
 }
 
 function np_edit_note_url(int $recordId, int $patientId, int $page, string $q): string {
@@ -302,7 +302,7 @@ function np_edit_note_url(int $recordId, int $patientId, int $page, string $q): 
     if ($q !== '') {
         $query['q'] = $q;
     }
-    return 'doctor_patients.php?' . http_build_query($query);
+    return 'doctor_patients?' . http_build_query($query);
 }
 
 function np_status_label(?string $status): string {
@@ -597,7 +597,7 @@ include 'includes/header.php';
       <form class="np-search" method="get">
         <input type="search" name="q" value="<?php echo htmlspecialchars($q); ?>" placeholder="Search patient name, username, or email">
         <button class="np-btn" type="submit">Search</button>
-        <?php if ($q !== ''): ?><a class="np-btn secondary" href="doctor_patients.php">Reset</a><?php endif; ?>
+        <?php if ($q !== ''): ?><a class="np-btn secondary" href="doctor_patients">Reset</a><?php endif; ?>
       </form>
     </div>
 
@@ -724,7 +724,7 @@ include 'includes/header.php';
                 </table>
               <?php endif; ?>
               <div class="np-recent-actions">
-                <a class="np-action" href="doctor_patient_appointments.php?patient_id=<?php echo $patientId; ?>">View Full Appointment History</a>
+                <a class="np-action" href="doctor_patient_appointments?patient_id=<?php echo $patientId; ?>">View Full Appointment History</a>
               </div>
             </section>
 
@@ -756,8 +756,8 @@ include 'includes/header.php';
                         <?php if ((int) ($record['author_id'] ?? 0) === $doctorId): ?>
                           <a class="np-note-export primary" href="<?php echo htmlspecialchars(np_edit_note_url((int) $record['id'], $patientId, $page, $q)); ?>">Edit</a>
                         <?php endif; ?>
-                        <button class="np-note-export" type="button" data-print-medical="doctor_export.php?type=medical&amp;id=<?php echo (int) $record['id']; ?>&amp;action=print&amp;embedded=1">Print</button>
-                        <a class="np-note-export" href="doctor_export.php?type=medical&amp;id=<?php echo (int) $record['id']; ?>&amp;action=download">Download</a>
+                        <button class="np-note-export" type="button" data-print-medical="doctor_export?type=medical&amp;id=<?php echo (int) $record['id']; ?>&amp;action=print&amp;embedded=1">Print</button>
+                        <a class="np-note-export" href="doctor_export?type=medical&amp;id=<?php echo (int) $record['id']; ?>&amp;action=download">Download</a>
                       </div>
                     </article>
                   <?php endforeach; ?>

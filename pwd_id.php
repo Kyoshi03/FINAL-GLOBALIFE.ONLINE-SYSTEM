@@ -11,7 +11,7 @@ if (!$patientId || $patientId < 1) {
 }
 
 if (!isLoggedIn()) {
-    header('Location: index.php');
+    header('Location: index');
     exit();
 }
 

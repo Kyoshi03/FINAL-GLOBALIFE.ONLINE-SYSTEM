@@ -9,7 +9,7 @@ function init_clinic_notifications(mysqli $conn): void {
         title VARCHAR(180) NOT NULL,
         message VARCHAR(700) NOT NULL,
         related_appointment_id INT NULL,
-        target_url VARCHAR(255) DEFAULT 'doctor_view_appointments.php',
+        target_url VARCHAR(255) DEFAULT 'doctor_view_appointments',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         read_at DATETIME NULL,
         FOREIGN KEY (target_user_id) REFERENCES users(id) ON DELETE CASCADE,
@@ -28,7 +28,7 @@ function create_clinic_notification(
     string $title,
     string $message,
     ?int $appointmentId = null,
-    string $targetUrl = 'doctor_view_appointments.php'
+    string $targetUrl = 'doctor_view_appointments'
 ): bool {
     init_clinic_notifications($conn);
     $targetRole = $targetRole !== null && trim($targetRole) !== '' ? trim($targetRole) : null;
@@ -94,7 +94,7 @@ function create_clinic_appointment_notification(mysqli $conn, int $appointmentId
     $services = trim((string) ($details['services'] ?? 'Clinic appointment'));
     $schedule = clinic_notification_date_label((string) $details['appointment_date'], (string) $details['appointment_time']);
     $doctorId = (int) ($details['doctor_id'] ?? 0);
-    $targetUrl = 'doctor_view_appointments.php?highlight=' . $appointmentId;
+    $targetUrl = 'doctor_view_appointments?highlight=' . $appointmentId;
 
     $events = [
         'booked' => [],

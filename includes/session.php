@@ -151,13 +151,13 @@ function dashboardForRole(string $role): string {
     $role = normalizeUserRole($role);
     switch ($role) {
         case 'admin':
-            return 'admin.php';
+            return 'admin';
         case 'doctor':
-            return 'doctor.php';
+            return 'doctor';
         case 'patient':
-            return 'patients.php';
+            return 'patients';
         default:
-            return 'index.php';
+            return 'index';
     }
 }
 
@@ -173,14 +173,14 @@ function redirectToDashboardForCurrentUser(): void {
 // Check user role
 function checkRole($requiredRole) {
     if (!isLoggedIn()) {
-        header('Location: index.php');
+        header('Location: index');
         exit();
     }
     
     $currentRole = normalizeUserRole((string) $_SESSION['user_role']);
     $requiredRole = normalizeUserRole((string) $requiredRole);
     if ($currentRole !== $requiredRole) {
-        header('Location: index.php');
+        header('Location: index');
         exit();
     }
 }
@@ -188,13 +188,13 @@ function checkRole($requiredRole) {
 /** Allow any of the given roles for shared pages. */
 function checkAnyRole(array $requiredRoles) {
     if (!isLoggedIn()) {
-        header('Location: index.php');
+        header('Location: index');
         exit();
     }
     $currentRole = normalizeUserRole((string) $_SESSION['user_role']);
     $requiredRoles = array_map('normalizeUserRole', $requiredRoles);
     if (!in_array($currentRole, $requiredRoles, true)) {
-        header('Location: index.php');
+        header('Location: index');
         exit();
     }
 }
@@ -287,7 +287,7 @@ function consumeLoginBlockedMessage(): ?string {
 // Logout function
 function logout() {
     session_destroy();
-    header('Location: index.php');
+    header('Location: index');
     exit();
 }
 

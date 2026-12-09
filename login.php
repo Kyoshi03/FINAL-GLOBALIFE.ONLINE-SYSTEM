@@ -341,7 +341,7 @@ $pageTitle = "Login | Globalife Medical Laboratory & Polyclinic";
                 <div class="login-alert"><?php echo htmlspecialchars($error); ?></div>
             <?php endif; ?>
 
-            <form method="POST" action="login.php">
+            <form method="POST" action="login">
                 <div class="form-group">
                     <label for="username">Username</label>
                     <div class="input-wrap">
@@ -378,9 +378,9 @@ $pageTitle = "Login | Globalife Medical Laboratory & Polyclinic";
             </form>
 
             <div class="login-links">
-                <a href="register_patient.php">Sign Up as patient</a>
-                <a href="forgot_password.php">Forgot password?</a>
-                <a href="index.php">Back to Home</a>
+                <a href="register_patient">Sign Up as patient</a>
+                <a href="forgot_password">Forgot password?</a>
+                <a href="index">Back to Home</a>
             </div>
         </section>
     </main>

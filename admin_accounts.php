@@ -74,7 +74,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['account_action'] ?? '') ==
     }
 
     $conn->close();
-    header('Location: admin_accounts.php');
+    header('Location: admin_accounts');
     exit();
 }
 
@@ -103,7 +103,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['account_action'] ?? '') ==
     }
 
     $conn->close();
-    header('Location: admin_accounts.php');
+    header('Location: admin_accounts');
     exit();
 }
 
@@ -151,7 +151,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['account_action'] ?? '') ==
     }
 
     $conn->close();
-    header('Location: admin_accounts.php');
+    header('Location: admin_accounts');
     exit();
 }
 

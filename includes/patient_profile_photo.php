@@ -216,7 +216,7 @@ function patientProfilePhotoUrl(?string $path, ?string $updatedAt = null): ?stri
         $full = patientProfileStorageFilePath($file);
         if (!$full || !is_file($full)) return null;
         $version = $updatedAt ? strtotime($updatedAt) : filemtime($full);
-        return 'patient_photo.php?file=' . rawurlencode($file) . ($version ? '&v=' . $version : '');
+        return 'patient_photo?file=' . rawurlencode($file) . ($version ? '&v=' . $version : '');
     }
     $full = dirname(__DIR__) . '/' . $normalizedPath;
     if (str_starts_with($normalizedPath, 'uploads/patient_photos/')) {
@@ -227,7 +227,7 @@ function patientProfilePhotoUrl(?string $path, ?string $updatedAt = null): ?stri
         }
         if ($stored && is_file($stored)) {
             $version = $updatedAt ? strtotime($updatedAt) : filemtime($stored);
-            return 'patient_photo.php?file=' . rawurlencode($file) . ($version ? '&v=' . $version : '');
+            return 'patient_photo?file=' . rawurlencode($file) . ($version ? '&v=' . $version : '');
         }
     }
     if (!is_file($full)) return null;
@@ -369,7 +369,7 @@ function renderPatientAvatar(array $patient, array $options = []): string {
     if (!empty($options['link'])) {
         $id = (int) ($options['patient_id'] ?? $patient['patient_id'] ?? $patient['id'] ?? 0);
         $linkTarget = (string) ($options['link_target'] ?? '');
-        $target = in_array($linkTarget, ['clinical', 'doctor'], true) ? 'doctor_patient.php' : 'admin_accounts.php';
+        $target = in_array($linkTarget, ['clinical', 'doctor'], true) ? 'doctor_patient' : 'admin_accounts';
         if ($id > 0) {
             return '<a class="patient-avatar-wrap" href="' . htmlspecialchars($target . '?id=' . $id) . '">' . $avatar . '</a>';
         }

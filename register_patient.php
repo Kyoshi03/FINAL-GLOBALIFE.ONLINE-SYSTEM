@@ -381,7 +381,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } else {
                     $_SESSION['pending_patient_registration']['data']['verification_channel'] = $sent['channel'] ?? $verification_channel;
                     $conn->close();
-                    header('Location: verify_patient_email.php?sent=1' . ($isRegistrationModal ? '&modal=1' : ''));
+                    header('Location: verify_patient_email?sent=1' . ($isRegistrationModal ? '&modal=1' : ''));
                     exit();
                 }
             }
@@ -1682,7 +1682,7 @@ $selectedBarangay = !empty($success) ? '' : trim((string) ($_POST['barangay'] ??
             <?php endif; ?>
             
             
-            <form method="POST" action="register_patient.php<?php echo $isRegistrationModal ? '?modal=1' : ''; ?>" id="registerForm" enctype="multipart/form-data" novalidate>
+            <form method="POST" action="register_patient<?php echo $isRegistrationModal ? '?modal=1' : ''; ?>" id="registerForm" enctype="multipart/form-data" novalidate>
                 <?php echo clinic_csrf_field(); ?>
                 <input type="hidden" name="registration_source" value="<?php echo htmlspecialchars($registrationSource); ?>">
                 <?php if ($isRegistrationModal): ?>
@@ -2126,11 +2126,11 @@ $selectedBarangay = !empty($success) ? '' : trim((string) ($_POST['barangay'] ??
             </form>
             
             <div class="login-link">
-                Already have an account? <a href="index.php?login=1#patient-login" target="_top" data-registration-go-login>Go to Login</a>
+                Already have an account? <a href="index?login=1#patient-login" target="_top" data-registration-go-login>Go to Login</a>
             </div>
             <?php if (!$isRegistrationModal): ?>
             <div class="back-to-home">
-                <a href="index.php" target="_top">
+                <a href="index" target="_top">
                     <svg class="back-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                     </svg>
@@ -2262,7 +2262,7 @@ $selectedBarangay = !empty($success) ? '' : trim((string) ($_POST['barangay'] ??
             </p>
 
             <div class="popup-actions">
-                <a href="index.php?registered=1#patient-login" target="_top" class="popup-btn popup-btn-primary" id="successLoginBtn">Back to Sign In</a>
+                <a href="index?registered=1#patient-login" target="_top" class="popup-btn popup-btn-primary" id="successLoginBtn">Back to Sign In</a>
             </div>
         </div>
     </div>
@@ -3328,7 +3328,7 @@ $selectedBarangay = !empty($success) ? '' : trim((string) ($_POST['barangay'] ??
                     loginModal.classList.add('is-open');
                     loginModal.setAttribute('aria-hidden', 'false');
                     topWindow.document.body.style.overflow = 'hidden';
-                    topWindow.history.replaceState(null, '', 'index.php?login=1#patient-login');
+                    topWindow.history.replaceState(null, '', '/?login=1#patient-login');
 
                     var usernameInput = topWindow.document.getElementById('patient-username');
                     if (usernameInput) {
@@ -3339,7 +3339,7 @@ $selectedBarangay = !empty($success) ? '' : trim((string) ($_POST['barangay'] ??
                     return;
                 }
 
-                topWindow.location.assign('index.php?login=1#patient-login');
+                topWindow.location.assign('/?login=1#patient-login');
             });
         });
     </script>

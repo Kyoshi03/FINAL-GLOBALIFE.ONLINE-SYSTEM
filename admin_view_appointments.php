@@ -12,10 +12,10 @@ $currentUser = getCurrentUser();
 $userRole = $currentUser['role'];
 $isClinicalAppointmentsView = $userRole === 'doctor';
 $appointmentPage = [
-    'admin' => 'admin_view_appointments.php',
-    'doctor' => 'doctor_view_appointments.php',
-    'patient' => 'patients_view_appointments.php',
-][$userRole] ?? 'admin_view_appointments.php';
+    'admin' => 'admin_view_appointments',
+    'doctor' => 'doctor_view_appointments',
+    'patient' => 'patients_view_appointments',
+][$userRole] ?? 'admin_view_appointments';
 
 // Determine page title based on user role
 $pageTitle = "Appointments | Globalife Medical Laboratory & Polyclinic";
@@ -131,7 +131,7 @@ if ($userRole === 'patient') {
                             ORDER BY a.appointment_date DESC, a.appointment_time DESC");
     $stmt->bind_param('i', $currentUser['id']);
 } else {
-    header('Location: index.php');
+    header('Location: index');
     exit();
 }
 
@@ -300,7 +300,7 @@ function admin_appointment_url(array $overrides = []): string {
         'status' => $_GET['status'] ?? '',
     ], $overrides);
     $params = array_filter($params, static fn($value) => trim((string) $value) !== '');
-    return 'admin_view_appointments.php?' . http_build_query($params);
+    return 'admin_view_appointments?' . http_build_query($params);
 }
 
 function appointment_report_service_text(array $appointment): string {
@@ -2051,7 +2051,7 @@ include __DIR__ . '/includes/header.php';
 
     <?php if (!empty($appointments) && !$isClinicalAppointmentsView): ?>
         <section class="appointments-filter-card" aria-label="Appointment filters">
-            <form class="appointment-tools admin-history-filters" id="appointmentHistoryFilters" method="get" action="admin_view_appointments.php">
+            <form class="appointment-tools admin-history-filters" id="appointmentHistoryFilters" method="get" action="admin_view_appointments">
                 <input type="hidden" name="filter_applied" value="1">
                 <div class="tool-field">
                     <label for="appointmentDateRange">Date Filter</label>
@@ -2083,7 +2083,7 @@ include __DIR__ . '/includes/header.php';
                 </div>
                 <div class="appointment-filter-actions">
                     <button type="submit" class="btn btn-primary">Apply Filter</button>
-                    <a href="admin_view_appointments.php" class="filter-reset-btn" id="appointmentFilterReset">Reset</a>
+                    <a href="admin_view_appointments" class="filter-reset-btn" id="appointmentFilterReset">Reset</a>
                     <a href="<?php echo htmlspecialchars(admin_appointment_url(['generate_report' => '1', 'report_type' => 'appointments']), ENT_QUOTES, 'UTF-8'); ?>" class="btn btn-primary">Generate Report</a>
                 </div>
                 <div class="appointment-custom-range" id="appointmentCustomRange"<?php echo $appointmentDateRange === 'custom' ? '' : ' hidden'; ?>">
@@ -2118,7 +2118,7 @@ include __DIR__ . '/includes/header.php';
                 <h3>No Appointments Found</h3>
                 <p><?php echo $isClinicalAppointmentsView ? 'No doctor consultation appointments are assigned to you.' : ($userRole === 'patient' ? 'You don\'t have any appointments yet.' : 'There are no appointments in the system.'); ?></p>
                 <?php if ($userRole === 'patient'): ?>
-                    <a href="book_appointment.php?start=1" class="add-appointment-btn" style="margin-top: 20px;">Book Your First Appointment</a>
+                    <a href="book_appointment?start=1" class="add-appointment-btn" style="margin-top: 20px;">Book Your First Appointment</a>
                 <?php endif; ?>
             </div>
         <?php else: ?>
@@ -2318,13 +2318,13 @@ include __DIR__ . '/includes/header.php';
                                     <div class="request-actions-menu" role="menu" aria-label="Appointment actions">
                                         <?php if (($userRole === 'admin' && ($appointment['booking_type'] ?? '') !== 'consultation') || ($isClinicalAppointmentsView && ($appointment['booking_type'] ?? '') === 'consultation' && $appointment['status'] === 'pending')): ?>
                                             <?php if ($appointment['status'] === 'pending'): ?>
-                                                <form method="POST" action="update_appointment_status.php" class="request-action-form">
+                                                <form method="POST" action="update_appointment_status" class="request-action-form">
                                                     <input type="hidden" name="appointment_id" value="<?php echo $appointment['id']; ?>">
                                                     <input type="hidden" name="status" value="confirmed">
                                                     <input type="hidden" name="return_url" value="<?php echo htmlspecialchars($appointmentPage, ENT_QUOTES, 'UTF-8'); ?>">
                                                     <button type="submit" class="request-menu-item confirm" role="menuitem" data-confirm-message="Are you sure you want to confirm this appointment?">Confirm</button>
                                                 </form>
-                                                <form method="POST" action="update_appointment_status.php" class="request-action-form">
+                                                <form method="POST" action="update_appointment_status" class="request-action-form">
                                                     <input type="hidden" name="appointment_id" value="<?php echo $appointment['id']; ?>">
                                                     <input type="hidden" name="status" value="cancelled">
                                                     <input type="hidden" name="return_url" value="<?php echo htmlspecialchars($appointmentPage, ENT_QUOTES, 'UTF-8'); ?>">
@@ -2342,7 +2342,7 @@ include __DIR__ . '/includes/header.php';
                                                 data-reschedule-mode="admin">Reschedule</button>
                                         <?php endif; ?>
                                         <?php if ($canReviewReschedule): ?>
-                                            <form method="POST" action="process_reschedule_request.php" class="request-action-form">
+                                            <form method="POST" action="process_reschedule_request" class="request-action-form">
                                                 <input type="hidden" name="request_id" value="<?php echo (int) $appointment['reschedule_request_id']; ?>">
                                                 <input type="hidden" name="action" value="approve">
                                                 <input type="hidden" name="return_url" value="<?php echo htmlspecialchars($appointmentPage, ENT_QUOTES, 'UTF-8'); ?>">
@@ -2357,7 +2357,7 @@ include __DIR__ . '/includes/header.php';
                                                 data-patient-name="<?php echo htmlspecialchars((string) ($patientDisplay['patient_name'] ?? 'Patient'), ENT_QUOTES, 'UTF-8'); ?>">View PWD ID</button>
                                         <?php endif; ?>
                                         <?php if ($userRole === 'patient' && $appointment['status'] === 'pending'): ?>
-                                            <form method="POST" action="update_appointment_status.php" class="request-action-form">
+                                            <form method="POST" action="update_appointment_status" class="request-action-form">
                                                 <input type="hidden" name="appointment_id" value="<?php echo $appointment['id']; ?>">
                                                 <input type="hidden" name="status" value="cancelled">
                                                 <input type="hidden" name="return_url" value="<?php echo htmlspecialchars($appointmentPage, ENT_QUOTES, 'UTF-8'); ?>">
@@ -2391,7 +2391,7 @@ include __DIR__ . '/includes/header.php';
                 <?php if ($reportType === 'appointments'): ?>
                     <a class="appointment-report-action" href="<?php echo htmlspecialchars(admin_appointment_url(['generate_report' => '1', 'download' => 'pdf', 'report_type' => 'appointments', 'status' => $reportStatus]), ENT_QUOTES, 'UTF-8'); ?>">Download PDF</a>
                 <?php else: ?>
-                    <a class="appointment-report-action" href="admin_report_export.php?report=<?php echo urlencode($reportType); ?>&amp;format=pdf&amp;date_from=<?php echo urlencode($reportDateFrom); ?>&amp;date_to=<?php echo urlencode($reportDateTo); ?>&amp;status=<?php echo urlencode($reportStatus); ?>">Download PDF</a>
+                    <a class="appointment-report-action" href="admin_report_export?report=<?php echo urlencode($reportType); ?>&amp;format=pdf&amp;date_from=<?php echo urlencode($reportDateFrom); ?>&amp;date_to=<?php echo urlencode($reportDateTo); ?>&amp;status=<?php echo urlencode($reportStatus); ?>">Download PDF</a>
                 <?php endif; ?>
                 <button type="button" class="appointment-report-action primary" id="printAppointmentReport">Print Report</button>
                 <button type="button" class="appointment-report-action" data-close-modal>Close</button>
@@ -2523,7 +2523,7 @@ include __DIR__ . '/includes/header.php';
             </div>
             <button type="button" class="modal-close" data-close-rejection-modal aria-label="Close">&times;</button>
         </div>
-        <form method="POST" action="process_reschedule_request.php" id="rescheduleRejectionForm">
+        <form method="POST" action="process_reschedule_request" id="rescheduleRejectionForm">
             <div class="appointment-modal-body">
                 <input type="hidden" name="request_id" id="rescheduleRejectionRequestId">
                 <input type="hidden" name="action" value="reject">
@@ -2995,7 +2995,7 @@ include __DIR__ . '/includes/header.php';
                     pwdIdMessage.textContent = 'PWD ID is unavailable or access was denied.';
                 }
             };
-            pwdIdPreview.src = 'pwd_id.php?patient_id=' + encodeURIComponent(patientId) + '&v=' + Date.now();
+            pwdIdPreview.src = 'pwd_id?patient_id=' + encodeURIComponent(patientId) + '&v=' + Date.now();
             openModal(pwdIdModal);
         });
     });
@@ -3175,7 +3175,7 @@ include __DIR__ . '/includes/header.php';
             confirmYes.disabled = true;
             confirmYes.textContent = 'Saving...';
             try {
-                var response = await fetch(form.action || 'update_appointment_status.php', {
+                var response = await fetch(form.action || 'update_appointment_status', {
                     method: 'POST',
                     body: new FormData(form),
                     headers: {

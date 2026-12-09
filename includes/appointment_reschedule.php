@@ -325,7 +325,7 @@ function appointment_reschedule_notify_patient(mysqli $conn, array $request, str
         if ($rejectionDetails !== '') $rejectionReason .= ' - ' . $rejectionDetails;
         $message = "Your reschedule request to {$requested} was rejected. Your original confirmed appointment on {$original} remains active. Reason: {$rejectionReason}.";
     }
-    create_patient_notification($conn, $patientId, 'appointment_reschedule_' . $event, $title, $message, $appointmentId, 'patients_view_appointments.php?highlight=' . $appointmentId);
+        create_patient_notification($conn, $patientId, 'appointment_reschedule_' . $event, $title, $message, $appointmentId, 'patients_view_appointments?highlight=' . $appointmentId);
 }
 
 function appointment_reschedule_notify_reviewer(mysqli $conn, array $request, string $event): void {
@@ -355,8 +355,8 @@ function appointment_reschedule_notify_reviewer(mysqli $conn, array $request, st
         $message = "{$patientName}'s reschedule request for {$requested} was rejected. Reason: {$rejectionText}.";
     }
     if ($bookingType === 'consultation') {
-        create_clinic_notification($conn, null, (int) ($request['doctor_id'] ?? 0), 'appointment_reschedule_' . $event, $title, $message, $appointmentId, 'doctor_view_appointments.php?highlight=' . $appointmentId);
+        create_clinic_notification($conn, null, (int) ($request['doctor_id'] ?? 0), 'appointment_reschedule_' . $event, $title, $message, $appointmentId, 'doctor_view_appointments?highlight=' . $appointmentId);
     } else {
-        create_admin_notification($conn, 'appointment_reschedule_' . $event, $title, $message, $patientId, $appointmentId, 'admin_view_appointments.php?highlight=' . $appointmentId);
+        create_admin_notification($conn, 'appointment_reschedule_' . $event, $title, $message, $patientId, $appointmentId, 'admin_view_appointments?highlight=' . $appointmentId);
     }
 }

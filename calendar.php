@@ -13,7 +13,7 @@ $calendarNow = new DateTimeImmutable('now', $calendarTimezone);
 
 // Keep old calendar.php links working while the role-specific pages are used everywhere else.
 if (basename($_SERVER['PHP_SELF']) === 'calendar.php') {
-    $calendarTarget = $currentRole === 'patient' ? 'patient_calendar.php' : 'admin_calendar.php';
+    $calendarTarget = $currentRole === 'patient' ? 'patient_calendar' : 'admin_calendar';
     $calendarQuery = trim((string) ($_SERVER['QUERY_STRING'] ?? ''));
     header('Location: ' . $calendarTarget . ($calendarQuery !== '' ? '?' . $calendarQuery : ''));
     exit;
@@ -607,12 +607,12 @@ body {
                 </div>
                 <div class="patient-calendar-nav" aria-label="Month navigation">
                     <?php if ($calendarCanGoPrevious): ?>
-                        <a href="patient_calendar.php?calendar_month=<?php echo htmlspecialchars($calendarPrevMonth); ?>" aria-label="Previous month">&lsaquo;</a>
+                        <a href="patient_calendar?calendar_month=<?php echo htmlspecialchars($calendarPrevMonth); ?>" aria-label="Previous month">&lsaquo;</a>
                     <?php else: ?>
                         <span class="patient-calendar-nav-disabled" aria-disabled="true" aria-label="Previous month unavailable">&lsaquo;</span>
                     <?php endif; ?>
                     <strong class="patient-calendar-month"><?php echo htmlspecialchars($calendarMonthStart->format('F Y')); ?></strong>
-                    <a href="patient_calendar.php?calendar_month=<?php echo htmlspecialchars($calendarNextMonth); ?>" aria-label="Next month">&rsaquo;</a>
+                    <a href="patient_calendar?calendar_month=<?php echo htmlspecialchars($calendarNextMonth); ?>" aria-label="Next month">&rsaquo;</a>
                 </div>
             </div>
             <div class="availability-scroll">
@@ -722,13 +722,13 @@ body {
             <?php if ($calendarMobileTotalPages > 1): ?>
                 <div class="availability-mobile-pagination" role="navigation" aria-label="Calendar pagination">
                     <?php if ($calendarMobilePage > 1): ?>
-                        <a href="patient_calendar.php?calendar_month=<?php echo htmlspecialchars($calendarMonthStart->format('Y-m')); ?>&calendar_page=<?php echo $calendarMobilePage - 1; ?>" aria-label="Previous dates">Previous</a>
+                        <a href="patient_calendar?calendar_month=<?php echo htmlspecialchars($calendarMonthStart->format('Y-m')); ?>&calendar_page=<?php echo $calendarMobilePage - 1; ?>" aria-label="Previous dates">Previous</a>
                     <?php else: ?>
                         <span class="pagination-disabled" aria-disabled="true">Previous</span>
                     <?php endif; ?>
                     <span class="pagination-summary">Showing <?php echo $calendarMobileFirst; ?>-<?php echo $calendarMobileLast; ?> of <?php echo $calendarMobileTotal; ?> dates</span>
                     <?php if ($calendarMobilePage < $calendarMobileTotalPages): ?>
-                        <a href="patient_calendar.php?calendar_month=<?php echo htmlspecialchars($calendarMonthStart->format('Y-m')); ?>&calendar_page=<?php echo $calendarMobilePage + 1; ?>" aria-label="Next dates">Next</a>
+                        <a href="patient_calendar?calendar_month=<?php echo htmlspecialchars($calendarMonthStart->format('Y-m')); ?>&calendar_page=<?php echo $calendarMobilePage + 1; ?>" aria-label="Next dates">Next</a>
                     <?php else: ?>
                         <span class="pagination-disabled" aria-disabled="true">Next</span>
                     <?php endif; ?>
@@ -810,9 +810,9 @@ if (!in_array($calendarView, ['day', 'week', 'month'], true)) {
 }
 
 $calendarCanGoPrevious = $calendarMonthStart->format('Y-m') > $calendarCurrentMonth;
-$previousMonthUrl = 'admin_calendar.php?calendar_month=' . $calendarMonthStart->modify('-1 month')->format('Y-m') . '&calendar_view=' . $calendarView;
-$nextMonthUrl = 'admin_calendar.php?calendar_month=' . $calendarMonthStart->modify('+1 month')->format('Y-m') . '&calendar_view=' . $calendarView;
-$todayUrl = 'admin_calendar.php?calendar_view=' . $calendarView;
+$previousMonthUrl = 'admin_calendar?calendar_month=' . $calendarMonthStart->modify('-1 month')->format('Y-m') . '&calendar_view=' . $calendarView;
+$nextMonthUrl = 'admin_calendar?calendar_month=' . $calendarMonthStart->modify('+1 month')->format('Y-m') . '&calendar_view=' . $calendarView;
+$todayUrl = 'admin_calendar?calendar_view=' . $calendarView;
 
 $appointmentsByDate = [];
 $statusTotals = ['pending' => 0, 'confirmed' => 0, 'completed' => 0, 'cancelled' => 0];
@@ -1209,9 +1209,9 @@ include 'includes/header.php';
     <section class="calendar-panel" aria-label="Calendar">
         <div class="calendar-toolbar">
             <div class="calendar-tabs" aria-label="Calendar view">
-                <a class="calendar-tab <?php echo $calendarView === 'day' ? 'active' : ''; ?>" href="admin_calendar.php?calendar_view=day&calendar_month=<?php echo htmlspecialchars($calendarMonthStart->format('Y-m')); ?>">Day</a>
-                <a class="calendar-tab <?php echo $calendarView === 'week' ? 'active' : ''; ?>" href="admin_calendar.php?calendar_view=week&calendar_month=<?php echo htmlspecialchars($calendarMonthStart->format('Y-m')); ?>">Week</a>
-                <a class="calendar-tab <?php echo $calendarView === 'month' ? 'active' : ''; ?>" href="admin_calendar.php?calendar_view=month&calendar_month=<?php echo htmlspecialchars($calendarMonthStart->format('Y-m')); ?>">Month</a>
+                <a class="calendar-tab <?php echo $calendarView === 'day' ? 'active' : ''; ?>" href="admin_calendar?calendar_view=day&calendar_month=<?php echo htmlspecialchars($calendarMonthStart->format('Y-m')); ?>">Day</a>
+                <a class="calendar-tab <?php echo $calendarView === 'week' ? 'active' : ''; ?>" href="admin_calendar?calendar_view=week&calendar_month=<?php echo htmlspecialchars($calendarMonthStart->format('Y-m')); ?>">Week</a>
+                <a class="calendar-tab <?php echo $calendarView === 'month' ? 'active' : ''; ?>" href="admin_calendar?calendar_view=month&calendar_month=<?php echo htmlspecialchars($calendarMonthStart->format('Y-m')); ?>">Month</a>
             </div>
             <div class="calendar-month-nav" aria-label="Month navigation">
                 <?php if ($calendarCanGoPrevious): ?>

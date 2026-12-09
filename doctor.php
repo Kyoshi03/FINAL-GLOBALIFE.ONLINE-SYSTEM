@@ -308,7 +308,7 @@ function doctor_summary_bucket(string $date, string $period): string {
 }
 
 function doctor_summary_pagination_url(string $period, string $from, string $to, int $page): string {
-    return 'doctor.php?' . http_build_query([
+    return 'doctor?' . http_build_query([
         'summary_period' => $period,
         'summary_from' => $from,
         'summary_to' => $to,
@@ -513,13 +513,13 @@ $conn->close();
 
 $totalAppointments = count($todayAppointments);
 $activeQueue = $statusTotals['pending'] + $statusTotals['confirmed'];
-$summaryReportBaseUrl = 'doctor.php?' . http_build_query([
+$summaryReportBaseUrl = 'doctor?' . http_build_query([
     'summary_period' => $summaryPeriod,
     'summary_from' => $summaryFrom,
     'summary_to' => $summaryTo,
     'summary_page' => 1,
 ]);
-$summaryReportCustomUrl = 'doctor.php?' . http_build_query([
+$summaryReportCustomUrl = 'doctor?' . http_build_query([
     'summary_period' => $summaryPeriod,
     'summary_from' => $summaryFrom,
     'summary_to' => $summaryTo,
@@ -528,7 +528,7 @@ $summaryReportCustomUrl = 'doctor.php?' . http_build_query([
     'summary_custom' => $summaryIsCustomRange ? 1 : 0,
 ]);
 $summaryClearRange = $summaryDefaultRanges[$summaryPeriod] ?? ['from' => '', 'to' => ''];
-$summaryReportClearUrl = 'doctor.php?' . http_build_query([
+$summaryReportClearUrl = 'doctor?' . http_build_query([
     'summary_period' => $summaryPeriod,
     'summary_from' => $summaryClearRange['from'],
     'summary_to' => $summaryClearRange['to'],
@@ -4244,7 +4244,7 @@ function initializeDoctorDashboard() {
             confirmProceed.disabled = true;
             confirmProceed.textContent = "Saving...";
             try {
-                var response = await fetch(form.action || "update_appointment_status.php", {
+                var response = await fetch(form.action || "update_appointment_status", {
                     method: "POST",
                     body: new FormData(form),
                     headers: {
@@ -4274,7 +4274,7 @@ function initializeDoctorDashboard() {
 
     if (successOk) {
         successOk.addEventListener("click", function () {
-            window.location.href = "doctor.php";
+            window.location.href = "doctor";
         });
     }
 
@@ -4291,7 +4291,7 @@ function initializeDoctorDashboard() {
     if (successModal) {
         successModal.addEventListener("click", function (event) {
             if (event.target === successModal) {
-                window.location.href = "doctor.php";
+                window.location.href = "doctor";
             }
         });
     }
@@ -4704,7 +4704,7 @@ function initializeDoctorDashboard() {
                         dateCell.textContent = summaryFormatDate(record.date);
                         nameCell.textContent = record.patient_name || "Patient";
                         detailsLink.className = "consultation-summary-details";
-                        detailsLink.href = "doctor_patients.php?patient=" + encodeURIComponent(record.patient_id);
+                        detailsLink.href = "doctor_patients?patient=" + encodeURIComponent(record.patient_id);
                         detailsLink.textContent = "View Details";
                         detailsCell.appendChild(detailsLink);
                         row.appendChild(dateCell);
@@ -5783,7 +5783,7 @@ include 'includes/header.php';
                     <span>Appointments</span>
                     <strong><?php echo (int) $totalAppointments; ?></strong>
                     <small>All assigned appointments</small>
-                    <a href="doctor_view_appointments.php">View schedule</a>
+                    <a href="doctor_view_appointments">View schedule</a>
                 </div>
             </div>
             <div class="doctor-clean-card">
@@ -5805,7 +5805,7 @@ include 'includes/header.php';
                     <span>Confirmed</span>
                     <strong><?php echo (int) $statusTotals['confirmed']; ?></strong>
                     <small>Appointments confirmed</small>
-                    <a class="confirmed-link" href="doctor_view_appointments.php?status=confirmed">View confirmed</a>
+                    <a class="confirmed-link" href="doctor_view_appointments?status=confirmed">View confirmed</a>
                 </div>
             </div>
             <div class="doctor-clean-card">
@@ -5816,7 +5816,7 @@ include 'includes/header.php';
                     <span>Completed</span>
                     <strong><?php echo (int) $statusTotals['completed']; ?></strong>
                     <small>Appointments completed</small>
-                    <a class="done-link" href="doctor_view_appointments.php?status=completed">View completed</a>
+                    <a class="done-link" href="doctor_view_appointments?status=completed">View completed</a>
                 </div>
             </div>
         </section>
@@ -5833,7 +5833,7 @@ include 'includes/header.php';
                 </div>
                 <div class="doctor-report-controls" aria-label="Consultation report filters">
                     <label for="doctorReportPeriod">Report Period</label>
-                    <form class="doctor-report-period-form" method="get" action="doctor.php">
+                    <form class="doctor-report-period-form" method="get" action="doctor">
                         <input type="hidden" name="summary_page" value="1">
                         <input type="hidden" name="summary_focus" value="1">
                         <select id="doctorReportPeriod" name="summary_period">
@@ -5905,7 +5905,7 @@ include 'includes/header.php';
                     </h2>
                     <p>New doctor consultation requests that need your confirmation.</p>
                 </div>
-                <a class="doctor-request-view-all" href="doctor_view_appointments.php">View all <span aria-hidden="true">&rarr;</span></a>
+                <a class="doctor-request-view-all" href="doctor_view_appointments">View all <span aria-hidden="true">&rarr;</span></a>
             </div>
 
             <?php if (empty($pendingRequests)): ?>
@@ -5950,18 +5950,18 @@ include 'includes/header.php';
                                         aria-label="Open actions for <?php echo htmlspecialchars((string) ($appointment['patient_name'] ?? 'patient'), ENT_QUOTES, 'UTF-8'); ?>"
                                     ><span aria-hidden="true">&hellip;</span></button>
                                     <div class="doctor-request-menu-popover" hidden>
-                                        <form method="post" action="update_appointment_status.php">
+                                        <form method="post" action="update_appointment_status">
                                             <input type="hidden" name="appointment_id" value="<?php echo (int) $appointment['id']; ?>">
                                             <input type="hidden" name="status" value="confirmed">
-                                            <input type="hidden" name="return_url" value="doctor.php">
+                                            <input type="hidden" name="return_url" value="doctor">
                                             <button class="doctor-request-menu-item confirm-soft" type="submit" data-confirm-message="Are you sure you want to confirm this consultation request?">
                                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg><span>Confirm</span>
                                             </button>
                                         </form>
-                                        <form method="post" action="update_appointment_status.php">
+                                        <form method="post" action="update_appointment_status">
                                             <input type="hidden" name="appointment_id" value="<?php echo (int) $appointment['id']; ?>">
                                             <input type="hidden" name="status" value="cancelled">
-                                            <input type="hidden" name="return_url" value="doctor.php">
+                                            <input type="hidden" name="return_url" value="doctor">
                                             <button class="doctor-request-menu-item decline-soft" type="submit" data-confirm-message="Are you sure you want to cancel this consultation request?">
                                                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg><span>Cancel</span>
                                             </button>
@@ -6012,7 +6012,7 @@ include 'includes/header.php';
                     <h2 id="doctorReportRangeTitle">Custom Date Range</h2>
                     <a class="consultation-range-close" id="doctorReportRangeClose" href="<?php echo htmlspecialchars($summaryReportBaseUrl, ENT_QUOTES, 'UTF-8'); ?>" aria-label="Close date range picker">&times;</a>
                 </div>
-                <form method="get" action="doctor.php" id="doctorReportRangeForm">
+                <form method="get" action="doctor" id="doctorReportRangeForm">
                     <input type="hidden" name="summary_period" value="<?php echo htmlspecialchars($summaryPeriod); ?>">
                     <input type="hidden" name="summary_page" value="1">
                     <div class="consultation-range-calendars" id="doctorReportRangeCalendars">
@@ -6046,7 +6046,7 @@ include 'includes/header.php';
                         <p>Your confirmed consultation appointments for today.</p>
                     </div>
                 </div>
-                <a href="doctor_view_appointments.php">View full schedule <span aria-hidden="true">&rarr;</span></a>
+                <a href="doctor_view_appointments">View full schedule <span aria-hidden="true">&rarr;</span></a>
             </div>
 
             <?php if (empty($todaysConsultations)): ?>
@@ -6074,13 +6074,13 @@ include 'includes/header.php';
                                 <span class="status-badge <?php echo htmlspecialchars($status); ?>"><?php echo htmlspecialchars($appointment['status_label']); ?></span>
                             </div>
                             <div class="doctor-today-actions" role="group" aria-label="Appointment actions">
-                                <a href="doctor_patients.php?patient=<?php echo (int) $appointment['patient_id']; ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg><span>View patient</span></a>
+                                <a href="doctor_patients?patient=<?php echo (int) $appointment['patient_id']; ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg><span>View patient</span></a>
                                 <?php if ($status === 'confirmed'): ?>
-                                    <a href="doctor_patients.php?add_notes=<?php echo (int) $appointment['patient_id']; ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6M13 3l5 5h-5zM8 12h6M8 16h4M18 14v7M14.5 17.5h7"/></svg><span>Add note</span></a>
-                                    <form method="post" action="update_appointment_status.php">
+                                    <a href="doctor_patients?add_notes=<?php echo (int) $appointment['patient_id']; ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h6M13 3l5 5h-5zM8 12h6M8 16h4M18 14v7M14.5 17.5h7"/></svg><span>Add note</span></a>
+                                    <form method="post" action="update_appointment_status">
                                         <input type="hidden" name="appointment_id" value="<?php echo (int) $appointment['id']; ?>">
                                         <input type="hidden" name="status" value="completed">
-                                        <input type="hidden" name="return_url" value="doctor.php">
+                                        <input type="hidden" name="return_url" value="doctor">
                                         <button type="submit" class="doctor-today-complete" data-confirm-message="Are you sure you want to mark this appointment as completed?"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5L16 9"/></svg><span>Complete</span></button>
                                     </form>
                                 <?php endif; ?>
@@ -6157,7 +6157,7 @@ include 'includes/header.php';
     <script><?php echo $additionalScripts; ?></script>
     <?php unset($additionalScripts); ?>
 <?php endif; ?>
-<?php $appointmentPage = 'doctor.php'; include __DIR__ . '/includes/appointment_reschedule_ui.php'; ?>
+<?php $appointmentPage = 'doctor'; include __DIR__ . '/includes/appointment_reschedule_ui.php'; ?>
 <?php include 'includes/footer.php'; ?>
 
 

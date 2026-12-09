@@ -82,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && isset($_GET['booking_step'])) {
 
 if (isset($_GET['step_back'])) {
     booking_step_back($bk);
-    header('Location: book_appointment.php?booking_step=' . (int) ($bk['step'] ?? 1));
+    header('Location: book_appointment?booking_step=' . (int) ($bk['step'] ?? 1));
     exit;
 }
 
@@ -105,7 +105,7 @@ $hasVerifiedPhone = clinic_sms_normalize_phone(trim((string) ($patientHeaderDeta
 $bookingAccessBlocked = !$hasVerifiedEmail && !$hasVerifiedPhone;
 
 if ($bookingAccessBlocked && $_SERVER['REQUEST_METHOD'] === 'POST') {
-    header('Location: book_appointment.php?contact_required=1');
+    header('Location: book_appointment?contact_required=1');
     exit;
 }
 
@@ -314,7 +314,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $bk['consultation_specialty'] = '';
         $bk['calendar_ready'] = true;
         $bk['step'] = 1;
-        header('Location: book_appointment.php?booking_step=' . (int) ($bk['step'] ?? 1));
+        header('Location: book_appointment?booking_step=' . (int) ($bk['step'] ?? 1));
         exit;
     }
 
@@ -451,7 +451,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     }
                     $appointmentId = (int) $booking['appointment_id'];
                     $conn->close();
-                    header('Location: book_appointment.php?booked=' . $appointmentId);
+                    header('Location: book_appointment?booked=' . $appointmentId);
                     exit;
                 }
             }
@@ -482,7 +482,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $bk['consultation_specialty'] = '';
             $bk['calendar_ready'] = true;
             $bk['step'] = $t === 'ultrasound' ? 4 : 2;
-        header('Location: book_appointment.php?booking_step=' . (int) ($bk['step'] ?? 1));
+        header('Location: book_appointment?booking_step=' . (int) ($bk['step'] ?? 1));
             exit;
         }
     }
@@ -500,7 +500,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $bk['appointment_date'] = '';
                 $bk['appointment_time'] = '';
                 $bk['step'] = 3;
-        header('Location: book_appointment.php?booking_step=' . (int) ($bk['step'] ?? 1));
+        header('Location: book_appointment?booking_step=' . (int) ($bk['step'] ?? 1));
                 exit;
             }
         } elseif ($bk['type'] === 'package') {
@@ -512,7 +512,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $bk['doctor_id'] = null;
                 $bk['consultation_specialty'] = '';
                 $bk['step'] = 3;
-        header('Location: book_appointment.php?booking_step=' . (int) ($bk['step'] ?? 1));
+        header('Location: book_appointment?booking_step=' . (int) ($bk['step'] ?? 1));
                 exit;
             }
         } elseif ($bk['type'] === 'individual') {
@@ -529,12 +529,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $bk['doctor_id'] = null;
                 $bk['consultation_specialty'] = '';
                 $bk['step'] = 3;
-        header('Location: book_appointment.php?booking_step=' . (int) ($bk['step'] ?? 1));
+        header('Location: book_appointment?booking_step=' . (int) ($bk['step'] ?? 1));
                 exit;
             }
         } else {
             $bk['step'] = 1;
-        header('Location: book_appointment.php?booking_step=' . (int) ($bk['step'] ?? 1));
+        header('Location: book_appointment?booking_step=' . (int) ($bk['step'] ?? 1));
             exit;
         }
     }
@@ -542,7 +542,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'choose_doctor') {
         if ($bk['type'] !== 'consultation') {
             $bk['step'] = 2;
-        header('Location: book_appointment.php?booking_step=' . (int) ($bk['step'] ?? 1));
+        header('Location: book_appointment?booking_step=' . (int) ($bk['step'] ?? 1));
             exit;
         }
         $doctorId = (int) ($_POST['doctor_id'] ?? 0);
@@ -561,7 +561,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $bk['appointment_date'] = '';
             $bk['appointment_time'] = '';
             $bk['step'] = 4;
-        header('Location: book_appointment.php?booking_step=' . (int) ($bk['step'] ?? 1));
+        header('Location: book_appointment?booking_step=' . (int) ($bk['step'] ?? 1));
             exit;
         }
     }
@@ -573,11 +573,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
         if (in_array($bk['type'], ['package', 'individual'], true) && empty($bk['service_ids'])) {
             $bk['step'] = 2;
-        header('Location: book_appointment.php?booking_step=' . (int) ($bk['step'] ?? 1));
+        header('Location: book_appointment?booking_step=' . (int) ($bk['step'] ?? 1));
             exit;
         }
         $bk['step'] = 4;
-        header('Location: book_appointment.php?booking_step=' . (int) ($bk['step'] ?? 1));
+        header('Location: book_appointment?booking_step=' . (int) ($bk['step'] ?? 1));
         exit;
     }
 
@@ -591,7 +591,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $bk['doctor_id'] = null;
         }
         $bk['step'] = 4;
-        header('Location: book_appointment.php?booking_step=' . (int) ($bk['step'] ?? 1));
+        header('Location: book_appointment?booking_step=' . (int) ($bk['step'] ?? 1));
         exit;
     }
 
@@ -653,7 +653,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $bk['appointment_date'] = $d;
                 $bk['appointment_time'] = $t;
                 $bk['step'] = 5;
-        header('Location: book_appointment.php?booking_step=' . (int) ($bk['step'] ?? 1));
+        header('Location: book_appointment?booking_step=' . (int) ($bk['step'] ?? 1));
                 exit;
             }
         }
@@ -665,7 +665,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             : ($bk['type'] === 'ultrasound' || !empty($bk['service_ids']));
         if ($bk['step'] < 5 || !$hasBookingSelection || $bk['type'] === null) {
             $bk['step'] = 1;
-        header('Location: book_appointment.php?booking_step=' . (int) ($bk['step'] ?? 1));
+        header('Location: book_appointment?booking_step=' . (int) ($bk['step'] ?? 1));
             exit;
         }
         if ($bk['type'] !== 'consultation') {
@@ -708,7 +708,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $appointmentId = (int) $booking['appointment_id'];
                 $conn->close();
-                header('Location: book_appointment.php?booked=' . $appointmentId);
+                header('Location: book_appointment?booked=' . $appointmentId);
                 exit;
             }
         }
@@ -1554,8 +1554,8 @@ $currentProgressLabel = $stepLabels[$step] ?? 'Continue booking';
             <?php if ($appointmentEmailWarning !== ''): ?>
                 <div class="error-message"><?php echo htmlspecialchars($appointmentEmailWarning); ?></div>
             <?php endif; ?>
-            <a href="patients_my_appointments.php?highlight=<?php echo (int) $bookedId; ?>" class="btn-primary" style="display:inline-block;width:auto;padding:12px 24px;text-decoration:none;text-align:center;">View my appointments</a>
-            <a href="book_appointment.php?start=1" class="btn-secondary" style="margin-top:12px;">Book another</a>
+            <a href="patients_my_appointments?highlight=<?php echo (int) $bookedId; ?>" class="btn-primary" style="display:inline-block;width:auto;padding:12px 24px;text-decoration:none;text-align:center;">View my appointments</a>
+            <a href="book_appointment?start=1" class="btn-secondary" style="margin-top:12px;">Book another</a>
         <?php else: ?>
 
         <div class="booking-header">
@@ -1624,7 +1624,7 @@ $currentProgressLabel = $stepLabels[$step] ?? 'Continue booking';
             <div class="info-box step-context-box">
                 <strong>Select your service and preferred schedule.</strong>
             </div>
-            <form method="post" action="book_appointment.php" class="progressive-booking-form" id="progressiveBookingForm">
+            <form method="post" action="book_appointment" class="progressive-booking-form" id="progressiveBookingForm">
                 <input type="hidden" name="booking_action" value="progressive_booking">
                 <div class="progressive-type-grid">
                     <div class="form-group">
@@ -2278,7 +2278,7 @@ $currentProgressLabel = $stepLabels[$step] ?? 'Continue booking';
                 }
                 ?>
             </div>
-            <form method="post" action="book_appointment.php" id="formChooseServices"<?php echo $bk['type'] === 'consultation' ? ' novalidate' : ''; ?>>
+            <form method="post" action="book_appointment" id="formChooseServices"<?php echo $bk['type'] === 'consultation' ? ' novalidate' : ''; ?>>
                 <input type="hidden" name="booking_action" value="choose_services">
                 <?php if ($bk['type'] === 'consultation'): ?>
                     <?php if (empty($consultationSpecialties)): ?>
@@ -2545,8 +2545,8 @@ $currentProgressLabel = $stepLabels[$step] ?? 'Continue booking';
                 }
             })();
             </script>
-            <a href="book_appointment.php?step_back=1" class="btn-secondary" style="margin-top:12px;display:inline-block;">Back</a>
-            <a href="book_appointment.php?reset=1" class="btn-secondary" style="margin-top:12px;display:inline-block;">Start over</a>
+            <a href="book_appointment?step_back=1" class="btn-secondary" style="margin-top:12px;display:inline-block;">Back</a>
+            <a href="book_appointment?reset=1" class="btn-secondary" style="margin-top:12px;display:inline-block;">Start over</a>
 
         <?php elseif ($step === 3): ?>
             <div class="info-box">
@@ -2556,7 +2556,7 @@ $currentProgressLabel = $stepLabels[$step] ?? 'Continue booking';
                     : 'Review the selected services and prices. Payment is made at the clinic.'; ?>
             </div>
             <?php if ($bk['type'] === 'consultation'): ?>
-                <form method="post" action="book_appointment.php" id="doctorSelectionForm" novalidate>
+                <form method="post" action="book_appointment" id="doctorSelectionForm" novalidate>
                     <input type="hidden" name="booking_action" value="choose_doctor">
                     <?php if (empty($consultationDoctorsForSpecialty)): ?>
                         <p>No doctors are available for this specialization yet. Please choose another specialization.</p>
@@ -2666,7 +2666,7 @@ $currentProgressLabel = $stepLabels[$step] ?? 'Continue booking';
             <?php endif; ?>
 
             <?php if ($bk['type'] !== 'consultation'): ?>
-            <form method="post" action="book_appointment.php">
+            <form method="post" action="book_appointment">
                 <input type="hidden" name="booking_action" value="set_channel">
                 <input type="hidden" name="price_channel" value="opd">
                 <?php if ($bk['type'] !== 'ultrasound'): ?>
@@ -2675,7 +2675,7 @@ $currentProgressLabel = $stepLabels[$step] ?? 'Continue booking';
                 <button type="submit" class="btn-primary">Next: choose date</button>
             </form>
             <?php endif; ?>
-            <a href="book_appointment.php?step_back=1" class="btn-secondary" style="margin-top:12px;display:inline-block;">Back</a>
+            <a href="book_appointment?step_back=1" class="btn-secondary" style="margin-top:12px;display:inline-block;">Back</a>
 
         <?php elseif ($step === 4): ?>
             <?php
@@ -2718,7 +2718,7 @@ $currentProgressLabel = $stepLabels[$step] ?? 'Continue booking';
                     </p>
                 </div>
             </div>
-            <form method="post" action="book_appointment.php" id="scheduleForm">
+            <form method="post" action="book_appointment" id="scheduleForm">
                 <input type="hidden" name="booking_action" id="booking_action_field" value="set_schedule">
                 <input type="hidden" name="appointment_date" id="appointment_date" value="<?php echo htmlspecialchars($bk['appointment_date']); ?>">
                 <div class="schedule-card">
@@ -2740,9 +2740,9 @@ $currentProgressLabel = $stepLabels[$step] ?? 'Continue booking';
                         <div class="mini-calendar" aria-label="Appointment calendar">
                             <div class="mini-calendar-head">
                                 <div class="mini-calendar-title">
-                                    <a href="book_appointment.php?calendar_month=<?php echo urlencode($calendarPrevMonth); ?>&amp;calendar_picker=1" aria-label="Previous month" class="calendar-nav">&lsaquo;</a>
+                                    <a href="book_appointment?calendar_month=<?php echo urlencode($calendarPrevMonth); ?>&amp;calendar_picker=1" aria-label="Previous month" class="calendar-nav">&lsaquo;</a>
                                     <strong><?php echo htmlspecialchars($calendarMonthLabel); ?></strong>
-                                    <a href="book_appointment.php?calendar_month=<?php echo urlencode($calendarNextMonth); ?>&amp;calendar_picker=1" aria-label="Next month" class="calendar-nav">&rsaquo;</a>
+                                    <a href="book_appointment?calendar_month=<?php echo urlencode($calendarNextMonth); ?>&amp;calendar_picker=1" aria-label="Next month" class="calendar-nav">&rsaquo;</a>
                                 </div>
                                 <div class="selected-date-card">
                                     <span class="selected-date-icon" aria-hidden="true">□</span>
@@ -3093,7 +3093,7 @@ $currentProgressLabel = $stepLabels[$step] ?? 'Continue booking';
                 updateView();
             })();
             </script>
-            <a href="book_appointment.php?step_back=1" class="btn-secondary" style="margin-top:12px;display:inline-block;">Back</a>
+            <a href="book_appointment?step_back=1" class="btn-secondary" style="margin-top:12px;display:inline-block;">Back</a>
 
         <?php elseif ($step === 5): ?>
             <div class="info-box">
@@ -3135,7 +3135,7 @@ $currentProgressLabel = $stepLabels[$step] ?? 'Continue booking';
                     <?php endforeach; ?>
                 </ul>
             <?php endif; ?>
-            <form method="post" action="book_appointment.php" id="appointmentConfirmationForm" style="margin-top:24px;">
+            <form method="post" action="book_appointment" id="appointmentConfirmationForm" style="margin-top:24px;">
                 <input type="hidden" name="booking_action" value="confirm_booking">
                 <div class="review-check">
                     <input type="checkbox" name="appointment_terms_agreed" value="1" id="appointmentTermsCheckbox">
@@ -3143,7 +3143,7 @@ $currentProgressLabel = $stepLabels[$step] ?? 'Continue booking';
                 </div>
                 <button type="submit" class="btn-primary review-submit" id="appointmentSubmit" disabled>Submit appointment request</button>
             </form>
-            <a href="book_appointment.php?step_back=1" class="btn-secondary" style="margin-top:12px;display:inline-block;">Back</a>
+            <a href="book_appointment?step_back=1" class="btn-secondary" style="margin-top:12px;display:inline-block;">Back</a>
         <?php endif; ?>
         <?php endif; ?>
 
@@ -3204,7 +3204,7 @@ $currentProgressLabel = $stepLabels[$step] ?? 'Continue booking';
                 <div class="contact-verification-body">
                     <p>Please add and verify your email address or mobile number in My Profile before booking an appointment. This lets the clinic send your appointment updates and reminders.</p>
                     <div class="contact-verification-actions">
-                        <a href="patients.php?profile=1" class="contact-verification-primary">Go to My Profile</a>
+                        <a href="patients?profile=1" class="contact-verification-primary">Go to My Profile</a>
                     </div>
                 </div>
             </section>

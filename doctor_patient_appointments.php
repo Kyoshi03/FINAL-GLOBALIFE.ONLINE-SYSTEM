@@ -12,7 +12,7 @@ $perPage = 5;
 $page = max(1, (int) ($_GET['page'] ?? 1));
 
 if ($patientId <= 0) {
-    header('Location: doctor_patients.php');
+    header('Location: doctor_patients');
     exit;
 }
 
@@ -59,7 +59,7 @@ $accessStmt->close();
 
 if (!$hasAccess) {
     $conn->close();
-    header('Location: doctor_patients.php');
+    header('Location: doctor_patients');
     exit;
 }
 
@@ -72,7 +72,7 @@ $patientStmt->close();
 
 if (!$patient) {
     $conn->close();
-    header('Location: doctor_patients.php');
+    header('Location: doctor_patients');
     exit;
 }
 
@@ -109,7 +109,7 @@ $showingEnd = min($offset + count($appointments), $totalAppointments);
 $patientQuery = ['patient_id' => $patientId];
 
 function dah_page_url(int $page, int $patientId): string {
-    return 'doctor_patient_appointments.php?' . http_build_query(['patient_id' => $patientId, 'page' => $page]);
+    return 'doctor_patient_appointments?' . http_build_query(['patient_id' => $patientId, 'page' => $page]);
 }
 
 $additionalStyles = patientAvatarStyles() . '

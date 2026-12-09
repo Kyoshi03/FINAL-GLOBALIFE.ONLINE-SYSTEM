@@ -89,7 +89,7 @@ include 'includes/header.php';
         <?php elseif ($success !== ''): ?>
             <div class="password-alert success" role="status"><?php echo htmlspecialchars($success); ?></div>
         <?php endif; ?>
-        <form method="post" action="change_password.php">
+        <form method="post" action="change_password">
             <div class="password-field">
                 <label for="current_password">Current password</label>
                 <div class="password-input-wrap">
@@ -119,7 +119,7 @@ include 'includes/header.php';
             </div>
             <div class="password-actions">
                 <button type="submit" class="password-primary">Save Password</button>
-                <a href="doctor.php" class="password-secondary">Back to Dashboard</a>
+                <a href="doctor" class="password-secondary">Back to Dashboard</a>
             </div>
         </form>
     </section>

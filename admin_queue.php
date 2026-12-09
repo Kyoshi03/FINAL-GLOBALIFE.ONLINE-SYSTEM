@@ -589,7 +589,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['queue_action'])) {
             $requestedLabIds = array_values(array_unique(array_filter(array_map('intval', $laboratoryServiceIds), static fn(int $id): bool => $id > 0)));
             if ($requestedLabIds === [] || count($selectedLabServices) !== count($requestedLabIds)) {
                 $_SESSION['error'] = 'Select at least one valid laboratory test.';
-                header('Location: admin_queue.php');
+                header('Location: admin_queue');
                 exit();
             }
             $service = implode(', ', array_column($selectedLabServices, 'name'));
@@ -619,7 +619,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['queue_action'])) {
                 $service .= ' - Total: PHP ' . number_format($serviceTotal, 2, '.', '');
             } else {
                 $_SESSION['error'] = 'Select a valid laboratory package.';
-                header('Location: admin_queue.php');
+                header('Location: admin_queue');
                 exit();
             }
         }
@@ -679,7 +679,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['queue_action'])) {
                 $insertStmt->close();
             }
         }
-        header('Location: admin_queue.php');
+        header('Location: admin_queue');
         exit();
     }
 
@@ -701,7 +701,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['queue_action'])) {
                 $_SESSION['success'] = 'Next ' . queue_type_label($nextResult['queue_type']) . ' patient is now serving.';
             }
         }
-        header('Location: admin_queue.php');
+        header('Location: admin_queue');
         exit();
     }
 
@@ -726,7 +726,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['queue_action'])) {
                 $_SESSION['success'] = 'Next ' . queue_type_label($queueType) . ' patient is now serving.';
             }
         }
-        header('Location: admin_queue.php');
+        header('Location: admin_queue');
         exit();
     }
 
@@ -770,7 +770,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['queue_action'])) {
                 $_SESSION['success'] = 'Queue patient is now serving.';
             }
         }
-        header('Location: admin_queue.php');
+        header('Location: admin_queue');
         exit();
     }
 
@@ -783,7 +783,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['queue_action'])) {
             ? 'Queue entry cancelled.'
             : 'That queue entry is no longer available to cancel.';
         $cancelStmt->close();
-        header('Location: admin_queue.php');
+        header('Location: admin_queue');
         exit();
     }
 
@@ -869,7 +869,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['queue_action'])) {
                     : 'Queue completed. The online appointment was already completed.')
                 : 'Queue completed.';
         }
-        header('Location: admin_queue.php');
+        header('Location: admin_queue');
         exit();
     }
 
@@ -908,7 +908,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['queue_action'])) {
             $conn->rollback();
             $_SESSION['error'] = 'No active queue item was returned to the waiting queue.';
         }
-        header('Location: admin_queue.php');
+        header('Location: admin_queue');
         exit();
     }
 }
@@ -1803,7 +1803,7 @@ include 'includes/header.php';
                                             <td>
                                                 <div class="queue-row-actions">
                                                     <?php if (($queueRow['status'] ?? '') === 'waiting'): ?>
-                                                    <form method="post" action="admin_queue.php">
+                                                    <form method="post" action="admin_queue">
                                                         <input type="hidden" name="queue_action" value="call_patient">
                                                         <input type="hidden" name="queue_id" value="<?php echo (int) $queueRow['id']; ?>">
                                                         <button class="btn secondary" type="button" data-open-queue-confirm data-confirm-title="Call this patient?" data-confirm-message="Are you sure you want to call this patient?" data-confirm-label="Continue">Queue</button>
@@ -1853,7 +1853,7 @@ include 'includes/header.php';
                                             <td>
                                                 <div class="queue-row-actions">
                                                     <?php if (($queueRow['status'] ?? '') === 'waiting'): ?>
-                                                    <form method="post" action="admin_queue.php">
+                                                    <form method="post" action="admin_queue">
                                                         <input type="hidden" name="queue_action" value="call_patient">
                                                         <input type="hidden" name="queue_id" value="<?php echo (int) $queueRow['id']; ?>">
                                                         <button class="btn secondary" type="button" data-open-queue-confirm data-confirm-title="Call this patient?" data-confirm-message="Are you sure you want to call this patient?" data-confirm-label="Continue">Queue</button>
@@ -1903,7 +1903,7 @@ include 'includes/header.php';
                                             <td data-label="Priority"><?php echo queue_priority_badges_markup($queueRow['priority_type'] ?? ''); ?></td>
                                             <td data-label="Actions">
                                                 <div class="queue-row-actions">
-                                                    <form method="post" action="admin_queue.php">
+                                                    <form method="post" action="admin_queue">
                                                         <input type="hidden" name="queue_action" value="call_patient">
                                                         <input type="hidden" name="queue_id" value="<?php echo (int) $queueRow['id']; ?>">
                                                         <button class="btn secondary" type="button" data-open-queue-confirm data-confirm-title="Call this patient?" data-confirm-message="Are you sure you want to call this patient?" data-confirm-label="Continue">Queue</button>
@@ -1943,17 +1943,17 @@ include 'includes/header.php';
                             </div>
                             <div class="queue-actions">
                                 <button class="btn secondary" type="button" disabled>Call Next</button>
-                                <form method="post" action="admin_queue.php">
+                                <form method="post" action="admin_queue">
                                     <input type="hidden" name="queue_action" value="complete">
                                     <input type="hidden" name="queue_id" value="<?php echo (int) $nowServing['id']; ?>">
                                     <button class="btn success" type="button" data-open-queue-confirm data-confirm-title="Are you sure?" data-confirm-message="Are you sure you want to mark this patient as completed?">Mark as Completed</button>
                                 </form>
-                                <form method="post" action="admin_queue.php">
+                                <form method="post" action="admin_queue">
                                     <input type="hidden" name="queue_action" value="call_again">
                                     <input type="hidden" name="queue_id" value="<?php echo (int) $nowServing['id']; ?>">
                                     <button class="btn secondary" type="button" data-open-queue-confirm data-confirm-title="Are you sure?" data-confirm-message="Are you sure you want to call this patient again later?">Call Again Later</button>
                                 </form>
-                                <form method="post" action="admin_queue.php">
+                                <form method="post" action="admin_queue">
                                     <input type="hidden" name="queue_action" value="cancel">
                                     <input type="hidden" name="queue_id" value="<?php echo (int) $nowServing['id']; ?>">
                                     <button class="btn decline" type="button" data-open-queue-confirm data-confirm-title="Cancel this queue entry?" data-confirm-message="Are you sure you want to cancel this queue entry?">Cancel</button>
@@ -1972,7 +1972,7 @@ include 'includes/header.php';
                                     <button class="btn secondary" type="button" disabled>Call Next</button>
                                 </div>
                             <?php else: ?>
-                                <form method="post" action="admin_queue.php">
+                                <form method="post" action="admin_queue">
                                     <input type="hidden" name="queue_action" value="call_next_type">
                                     <input type="hidden" name="queue_type" value="<?php echo htmlspecialchars((string) $nowServingCard['type']); ?>">
                                     <button class="btn" type="button" data-open-queue-confirm data-confirm-title="Are you sure?" data-confirm-message="Are you sure you want to call the next patient?">Call Next</button>
@@ -2038,7 +2038,7 @@ include 'includes/header.php';
                 <button class="queue-tab" type="button" data-queue-tab="register">Register New Patient</button>
             </div>
 
-            <form method="post" action="admin_queue.php" id="queueAddForm">
+            <form method="post" action="admin_queue" id="queueAddForm">
                 <input type="hidden" name="queue_action" value="add">
                 <input type="hidden" name="queue_type" value="walk_in">
                 <input type="hidden" name="appointment_id" value="0">
@@ -2109,7 +2109,7 @@ include 'includes/header.php';
                     <section class="queue-modal-section queue-tab-only" data-existing-only>
                         <h3>
                             <span>Select Service</span>
-                            <a class="queue-service-manage-link" href="admin_lab_services.php">+ Add or manage services</a>
+                            <a class="queue-service-manage-link" href="admin_lab_services">+ Add or manage services</a>
                         </h3>
                         <div class="queue-form-grid">
                             <input type="hidden" name="service" id="queueServiceValue" value="General Consultation">
@@ -2163,7 +2163,7 @@ include 'includes/header.php';
                     <div class="queue-modal-note queue-tab-only" data-register-only hidden><strong>i</strong><span>Register the patient first before adding them to the walk-in queue.</span></div>
                     <button class="btn queue-modal-cancel" type="button" data-close-queue-modal>Cancel</button>
                     <button class="btn queue-modal-submit queue-tab-only" type="submit" data-existing-only>+ Add to Walk-in Queue</button>
-                    <a class="btn queue-modal-submit queue-tab-only" href="register_patient_receptionist.php" data-register-only hidden>Register New Patient</a>
+                    <a class="btn queue-modal-submit queue-tab-only" href="register_patient_receptionist" data-register-only hidden>Register New Patient</a>
                 </div>
             </form>
         </div>

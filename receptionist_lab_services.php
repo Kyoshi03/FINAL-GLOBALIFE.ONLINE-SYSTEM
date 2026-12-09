@@ -16,7 +16,7 @@ $showSuccessModal = $message !== '';
 
 function receptionist_lab_redirect(array $params = []): void {
     $query = $params ? '?' . http_build_query($params) : '';
-    header('Location: receptionist_lab_services.php' . $query);
+    header('Location: receptionist_lab_services' . $query);
     exit;
 }
 
@@ -396,7 +396,7 @@ include 'includes/header.php';
             <p>Add a new lab test or package, then use filters below to review active and inactive services.</p>
             <div class="tool-actions">
                 <button type="button" class="btn primary-action" data-open-modal="addServiceModal">Add laboratory service</button>
-                <a class="btn secondary" href="receptionist_lab_services.php?status=active">Active services</a>
+                <a class="btn secondary" href="receptionist_lab_services?status=active">Active services</a>
                 <button type="button" class="btn secondary" data-open-modal="duplicatesModal">Duplicates</button>
             </div>
         </div>
@@ -436,7 +436,7 @@ include 'includes/header.php';
                 </select>
             </label>
             <button type="submit" class="btn">Apply</button>
-            <?php if ($q !== '' || $cat !== '' || $categoryQuery !== '' || $type !== '' || $status !== ''): ?><a class="btn secondary" href="receptionist_lab_services.php">Clear</a><?php endif; ?>
+            <?php if ($q !== '' || $cat !== '' || $categoryQuery !== '' || $type !== '' || $status !== ''): ?><a class="btn secondary" href="receptionist_lab_services">Clear</a><?php endif; ?>
         </form>
     </section>
 

@@ -7,7 +7,7 @@ require_once 'includes/session.php';
 require_once 'includes/password_reset.php';
 
 $isForgotPasswordModal = (($_GET['modal'] ?? '') === '1') || (($_POST['modal'] ?? '') === '1');
-$forgotPasswordAction = 'forgot_password.php' . ($isForgotPasswordModal ? '?modal=1' : '');
+$forgotPasswordAction = 'forgot_password' . ($isForgotPasswordModal ? '?modal=1' : '');
 $step = 'request';
 $error = '';
 $success = '';
@@ -47,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $_SESSION['pw_reset_email'] = $result['email'];
                 $_SESSION['pw_reset_phone'] = $result['phone'];
                 unset($_SESSION['pw_reset_verified'], $_SESSION['pw_reset_user_id']);
-                header('Location: forgot_password.php?step=verify&sent=1' . ($isForgotPasswordModal ? '&modal=1' : ''));
+                header('Location: forgot_password?step=verify&sent=1' . ($isForgotPasswordModal ? '&modal=1' : ''));
                 exit();
             }
         }
@@ -81,7 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $_SESSION['pw_reset_verified'] = true;
             $_SESSION['pw_reset_user_id'] = $verify['user_id'];
-            header('Location: forgot_password.php?step=reset' . ($isForgotPasswordModal ? '&modal=1' : ''));
+            header('Location: forgot_password?step=reset' . ($isForgotPasswordModal ? '&modal=1' : ''));
             exit();
         }
     } elseif ($action === 'reset_password') {
@@ -111,10 +111,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 } else {
                     unset($_SESSION['pw_reset_channel'], $_SESSION['pw_reset_contact_key'], $_SESSION['pw_reset_email'], $_SESSION['pw_reset_phone'], $_SESSION['pw_reset_verified'], $_SESSION['pw_reset_user_id']);
                     if ($isForgotPasswordModal) {
-                        echo '<script>window.top.location.replace(' . json_encode('index.php?reset=1&login=1#patient-login') . ');</script>';
+                        echo '<script>window.top.location.replace(' . json_encode('/?reset=1&login=1#patient-login') . ');</script>';
                         exit();
                     }
-                    header('Location: index.php?reset=1&login=1#patient-login');
+                    header('Location: index?reset=1&login=1#patient-login');
                     exit();
                 }
             }
@@ -154,7 +154,7 @@ $maskedContact = $resetContact !== ''
 $stepNumber = ['request' => 1, 'verify' => 2, 'reset' => 3][$step] ?? 1;
 $previousStep = $step === 'verify' ? 'request' : ($step === 'reset' ? 'verify' : '');
 $backHref = $step === 'request'
-    ? 'index.php?login=1#patient-login'
+    ? '/?login=1#patient-login'
     : $forgotPasswordAction . '&step=' . $previousStep;
 $backAttributes = $step === 'request' ? 'target="_top" data-forgot-back-login' : '';
 
@@ -630,7 +630,7 @@ include 'includes/header.php';
                     loginModal.classList.add('is-open');
                     loginModal.setAttribute('aria-hidden', 'false');
                     topWindow.document.body.style.overflow = 'hidden';
-                    topWindow.history.replaceState(null, '', 'index.php?login=1#patient-login');
+                    topWindow.history.replaceState(null, '', '/?login=1#patient-login');
 
                     var usernameInput = topWindow.document.getElementById('patient-username');
                     if (usernameInput) {
@@ -641,7 +641,7 @@ include 'includes/header.php';
                     return;
                 }
 
-                topWindow.location.assign('index.php?login=1#patient-login');
+                topWindow.location.assign('/?login=1#patient-login');
             });
         });
     </script>

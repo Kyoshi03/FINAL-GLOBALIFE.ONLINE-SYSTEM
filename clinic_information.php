@@ -35,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
             'type' => 'error',
             'message' => 'The request expired. Refresh the page and try again.',
         ];
-        header('Location: clinic_information.php');
+        header('Location: clinic_information');
         exit();
     }
 
@@ -62,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
             'type' => 'info',
             'message' => 'No changes were made to the clinic information.',
         ];
-        header('Location: clinic_information.php');
+        header('Location: clinic_information');
         exit();
     }
 
@@ -120,7 +120,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'save_
         ];
     }
 
-    header('Location: clinic_information.php');
+    header('Location: clinic_information');
     exit();
 }
 
@@ -239,7 +239,7 @@ include 'includes/header.php';
                     </section>
                 </div>
             <?php endif; ?>
-            <form class="settings-form" method="POST" action="clinic_information.php" enctype="multipart/form-data">
+            <form class="settings-form" method="POST" action="clinic_information" enctype="multipart/form-data">
                 <input type="hidden" name="action" value="save_clinic_info">
                 <input type="hidden" name="csrf_token" value="<?php echo htmlspecialchars((string) $_SESSION['admin_settings_csrf']); ?>">
                 <div class="settings-form-field">

@@ -72,7 +72,7 @@ function patient_queue_history_url(string $search, string $dateFilter, string $s
     if ($endDate !== '') {
         $params['end_date'] = $endDate;
     }
-    return 'patients_queue_history.php?' . http_build_query($params);
+    return 'patients_queue_history?' . http_build_query($params);
 }
 
 $conn = getDBConnection();
@@ -249,7 +249,7 @@ include __DIR__ . '/includes/header.php';
 ?>
 <main class="appointments-container patient-history-page">
     <section class="appointments-filter-card" aria-label="Queue history filters">
-        <form class="appointment-tools patient-filters" id="queueHistoryFilterForm" method="get" action="patients_queue_history.php">
+        <form class="appointment-tools patient-filters" id="queueHistoryFilterForm" method="get" action="patients_queue_history">
             <input type="hidden" name="filter_applied" value="1">
             <div class="tool-field">
                 <label for="queueHistorySearch">Search queue history</label>
@@ -269,7 +269,7 @@ include __DIR__ . '/includes/header.php';
                 </select>
             </div>
             <button type="submit" class="btn btn-primary">Apply Filter</button>
-            <a href="patients_queue_history.php" class="filter-reset-btn">Reset</a>
+            <a href="patients_queue_history" class="filter-reset-btn">Reset</a>
             <div class="queue-custom-range" id="queueCustomDateRange"<?php echo $dateFilter === 'custom' ? '' : ' hidden'; ?>>
                 <div class="tool-field">
                     <label for="queueHistoryStartDate">Start Date</label>

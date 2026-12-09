@@ -9,7 +9,7 @@ function init_patient_notifications(mysqli $conn): void {
         title VARCHAR(180) NOT NULL,
         message VARCHAR(700) NOT NULL,
         related_appointment_id INT NULL,
-        target_url VARCHAR(255) DEFAULT 'patients_view_appointments.php',
+        target_url VARCHAR(255) DEFAULT 'patients_view_appointments',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         read_at DATETIME NULL,
         FOREIGN KEY (patient_id) REFERENCES users(id) ON DELETE CASCADE,
@@ -26,7 +26,7 @@ function create_patient_notification(
     string $title,
     string $message,
     ?int $appointmentId = null,
-    string $targetUrl = 'patients_view_appointments.php'
+    string $targetUrl = 'patients_view_appointments'
 ): bool {
     if ($patientId <= 0) {
         return false;
@@ -96,7 +96,7 @@ function create_patient_appointment_notification(mysqli $conn, int $appointmentI
     $services = trim((string) ($details['services'] ?? 'Clinic appointment'));
     $doctor = trim((string) ($details['doctor_name'] ?? ''));
     $doctorText = $doctor !== '' ? ' with ' . $doctor : '';
-    $targetUrl = 'patients_view_appointments.php?highlight=' . $appointmentId;
+    $targetUrl = 'patients_view_appointments?highlight=' . $appointmentId;
 
     $templates = [
         'booked' => [

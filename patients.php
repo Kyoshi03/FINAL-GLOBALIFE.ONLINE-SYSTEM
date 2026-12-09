@@ -389,13 +389,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['patient_action'] ?? '') ==
         ]);
         exit();
     }
-    header('Location: patients.php');
+    header('Location: patients');
     exit();
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['patient_action'] ?? '') === 'mark_notifications_read') {
     mark_patient_notifications_read($conn, (int) $currentUser['id']);
-    header('Location: patients.php?notifications=1');
+    header('Location: patients?notifications=1');
     exit();
 }
 
@@ -407,7 +407,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['profile_verify_submit
         unset($_SESSION[PATIENT_PROFILE_VERIFY_SESSION]);
         $_SESSION['patient_profile_message'] = 'Pending email, phone, or password change cancelled.';
         $conn->close();
-        header('Location: patients.php?profile=1');
+        header('Location: patients?profile=1');
         exit;
     }
 
@@ -415,7 +415,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['profile_verify_submit
         unset($_SESSION[PATIENT_PROFILE_VERIFY_SESSION]);
         $_SESSION['patient_profile_error'] = 'No active verification request was found. Please save your profile again.';
         $conn->close();
-        header('Location: patients.php?profile=1');
+        header('Location: patients?profile=1');
         exit;
     }
 
@@ -431,7 +431,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['profile_verify_submit
             ? 'A new verification code was sent to ' . ($sent['masked'] ?: 'your contact') . '.'
             : ($sent['error'] ?? 'Could not resend the verification code.');
         $conn->close();
-        header('Location: patients.php?profile=verify');
+        header('Location: patients?profile=verify');
         exit;
     }
 
@@ -439,7 +439,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['profile_verify_submit
     if (!preg_match('/^\d{6}$/', $code)) {
         $_SESSION['patient_profile_error'] = 'Enter the complete 6-digit verification code.';
         $conn->close();
-        header('Location: patients.php?profile=verify');
+        header('Location: patients?profile=verify');
         exit;
     }
 
@@ -447,7 +447,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['profile_verify_submit
         unset($_SESSION[PATIENT_PROFILE_VERIFY_SESSION]);
         $_SESSION['patient_profile_error'] = 'Too many incorrect attempts. Please save your profile again to request a new code.';
         $conn->close();
-        header('Location: patients.php?profile=1');
+        header('Location: patients?profile=1');
         exit;
     }
 
@@ -455,7 +455,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['profile_verify_submit
         $_SESSION[PATIENT_PROFILE_VERIFY_SESSION]['attempts'] = (int) ($pending['attempts'] ?? 0) + 1;
         $_SESSION['patient_profile_error'] = 'Incorrect verification code. Please check the latest code sent to ' . ((string) ($pending['masked'] ?? 'your contact')) . '.';
         $conn->close();
-        header('Location: patients.php?profile=verify');
+        header('Location: patients?profile=verify');
         exit;
     }
 
@@ -463,14 +463,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['profile_verify_submit
     if (!$applied['ok']) {
         $_SESSION['patient_profile_error'] = $applied['error'] ?? 'Could not finish the verified profile change.';
         $conn->close();
-        header('Location: patients.php?profile=verify');
+        header('Location: patients?profile=verify');
         exit;
     }
 
     unset($_SESSION[PATIENT_PROFILE_VERIFY_SESSION]);
     $_SESSION['patient_profile_message'] = 'Verified. Your email, phone, or password change has been completed.';
     $conn->close();
-    header('Location: patients.php?saved=1');
+    header('Location: patients?saved=1');
     exit;
 }
 
@@ -511,7 +511,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['profile_action'] ?? '') ==
             } else {
                 $_SESSION['patient_profile_message'] = 'A verification code was sent to ' . ($sent['masked'] ?: 'your contact') . ' to finish changing your password.';
                 $conn->close();
-                header('Location: patients.php?profile=verify');
+                header('Location: patients?profile=verify');
                 exit;
             }
         }
@@ -520,7 +520,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['profile_action'] ?? '') ==
     if ($profileError !== '') {
         $_SESSION['patient_profile_error'] = $profileError;
         $conn->close();
-        header('Location: patients.php?profile=1');
+        header('Location: patients?profile=1');
         exit;
     }
 }
@@ -715,7 +715,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['profile_action'] ?? '') ==
                 $_SESSION['patient_profile_message'] = 'No changes were made to your profile.';
                 $_SESSION['patient_profile_no_changes'] = true;
                 $conn->close();
-                header('Location: patients.php?saved=1');
+                header('Location: patients?saved=1');
                 exit;
             }
 
@@ -805,26 +805,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['profile_action'] ?? '') ==
                     if (empty($delivery['ok'])) {
                         $_SESSION['patient_profile_error'] = $delivery['error'] ?? 'Could not prepare profile verification.';
                         $conn->close();
-                        header('Location: patients.php?profile=1');
+                        header('Location: patients?profile=1');
                         exit;
                     }
                     $sent = patient_profile_send_sensitive_code($delivery, $displayName, $pendingSensitivePayload);
                     if (empty($sent['ok'])) {
                         $_SESSION['patient_profile_error'] = 'Profile details were saved, but the verification code could not be sent. ' . ($sent['error'] ?? 'Please try again.');
                         $conn->close();
-                        header('Location: patients.php?profile=1');
+                        header('Location: patients?profile=1');
                         exit;
                     }
                     $_SESSION['patient_profile_message'] = 'Profile details saved. Enter the verification code sent to ' . ($sent['masked'] ?: 'your contact') . ' to finish the email, phone, or password change.';
                     $conn->close();
-                    header('Location: patients.php?profile=verify');
+                    header('Location: patients?profile=verify');
                     exit;
                 }
 
                 unset($_SESSION[PATIENT_PROFILE_VERIFY_SESSION]);
                 $_SESSION['patient_profile_message'] = 'Profile updated successfully.';
                 $conn->close();
-                header('Location: patients.php?saved=1');
+                header('Location: patients?saved=1');
                 exit;
             }
             if (!$result['ok'] || $profileError !== '') {
@@ -848,7 +848,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['profile_action'] ?? '') ==
         pwd_id_cleanup_pending_file($pwdIdReplacementPendingPath);
         $_SESSION['patient_profile_error'] = $profileError;
         $conn->close();
-        header('Location: patients.php?profile=1');
+        header('Location: patients?profile=1');
         exit;
     }
 }
@@ -1038,7 +1038,7 @@ $profilePwdIdFile = $profilePwdType !== '' ? pwd_id_file_path($profilePwdIdPath)
 $profilePwdIdUrl = null;
 if ($profilePwdIdFile !== null) {
     $profilePwdIdVersion = @filemtime($profilePwdIdFile);
-    $profilePwdIdUrl = 'pwd_id.php?patient_id=' . (int) $currentUser['id']
+    $profilePwdIdUrl = 'pwd_id?patient_id=' . (int) $currentUser['id']
         . ($profilePwdIdVersion ? '&v=' . (int) $profilePwdIdVersion : '');
 }
 $profileInitials = patientProfileInitials($profileDisplayName);
@@ -5131,7 +5131,7 @@ include 'includes/header.php';
                 <div class="patient-notifications-actions">
                     <span class="patient-notifications-count"><?php echo (int) $patientUnreadNotificationCount; ?> unread</span>
                     <?php if ($patientUnreadNotificationCount > 0): ?>
-                        <form method="post" action="patients.php?notifications=1">
+                        <form method="post" action="patients?notifications=1">
                             <input type="hidden" name="patient_action" value="mark_notifications_read">
                             <button type="submit" class="primary-btn">Mark all read</button>
                         </form>
@@ -5151,10 +5151,10 @@ include 'includes/header.php';
                     <?php foreach ($patientNotifications as $notification): ?>
                         <?php
                         $notificationMeta = patient_notification_meta($notification);
-                        $notificationUrl = trim((string) ($notification['target_url'] ?? 'patients_view_appointments.php'));
-                        $notificationUrl = $notificationUrl !== '' ? $notificationUrl : 'patients_view_appointments.php';
-                        if (strpos($notificationUrl, 'view_appointments.php') === 0) {
-                            $notificationUrl = 'patients_view_appointments.php' . substr($notificationUrl, strlen('view_appointments.php'));
+                        $notificationUrl = trim((string) ($notification['target_url'] ?? 'patients_view_appointments'));
+                        $notificationUrl = $notificationUrl !== '' ? $notificationUrl : 'patients_view_appointments';
+                        if (!preg_match('/^(?:https?:)?\/\//i', $notificationUrl)) {
+                            $notificationUrl = preg_replace('/\.php(?=[?#]|$)/i', '', $notificationUrl);
                         }
                         $notificationUnread = empty($notification['read_at']);
                         $notificationTimestamp = strtotime((string) ($notification['created_at'] ?? ''));
@@ -5191,7 +5191,7 @@ include 'includes/header.php';
                 <h2 id="dashboardWelcomeTitle"><?php echo htmlspecialchars($welcomeTitle); ?></h2>
                 <p>Manage your appointments and clinic visits.</p>
                 <div class="dashboard-welcome-actions">
-                    <a href="book_appointment.php?start=1" class="primary-btn">Book Appointment</a>
+                    <a href="book_appointment?start=1" class="primary-btn">Book Appointment</a>
                 </div>
             </div>
             <div class="dashboard-welcome-art" aria-hidden="true">
@@ -5224,24 +5224,24 @@ include 'includes/header.php';
         <div class="dashboard-main-grid">
             <div class="dashboard-main-column">
                 <section class="dashboard-card" id="upcomingAppointmentsPanel">
-                    <div class="dashboard-card-header"><div class="dashboard-card-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v3M16 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="M8 13h3M13 13h3M8 17h3"/></svg><div><h3>Upcoming Appointments</h3><p>Your next scheduled clinic visit.</p></div></div><a href="patients_my_appointments.php" class="dashboard-link">See all <span aria-hidden="true">&rarr;</span></a></div>
+                    <div class="dashboard-card-header"><div class="dashboard-card-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v3M16 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="M8 13h3M13 13h3M8 17h3"/></svg><div><h3>Upcoming Appointments</h3><p>Your next scheduled clinic visit.</p></div></div><a href="patients_my_appointments" class="dashboard-link">See all <span aria-hidden="true">&rarr;</span></a></div>
                     <?php if ($nextAppointment): ?>
                         <?php $nextAppointmentDateStamp = strtotime((string) ($nextAppointment['appointment_date'] ?? '')); $nextAppointmentStatusClass = patient_status_class($nextAppointment['status'] ?? 'pending'); $nextAppointmentStatusLabel = $nextAppointmentStatusClass === 'cancelled' ? 'Cancelled' : ucfirst($nextAppointmentStatusClass); ?>
-                        <div class="dashboard-upcoming-item"><div class="dashboard-date-tile" aria-label="<?php echo htmlspecialchars(patient_format_date($nextAppointment['appointment_date'] ?? '')); ?>"><span><?php echo $nextAppointmentDateStamp ? htmlspecialchars(strtoupper(date('M', $nextAppointmentDateStamp))) : 'DATE'; ?></span><strong><?php echo $nextAppointmentDateStamp ? (int) date('j', $nextAppointmentDateStamp) : '--'; ?></strong></div><div class="dashboard-upcoming-copy"><strong><?php echo htmlspecialchars(patient_booking_label($nextAppointment['booking_type'] ?? null)); ?></strong><div class="dashboard-upcoming-meta"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v3M16 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1 1V6a1 1 0 0 1 1-1Z"/></svg><?php echo htmlspecialchars(patient_format_date($nextAppointment['appointment_date'] ?? '')); ?></span><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><?php echo htmlspecialchars(patient_format_time($nextAppointment['appointment_time'] ?? '')); ?></span></div></div><div class="dashboard-upcoming-actions"><span class="dashboard-status-badge <?php echo htmlspecialchars($nextAppointmentStatusClass); ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><?php echo htmlspecialchars($nextAppointmentStatusLabel); ?></span><a href="patients_my_appointments.php?highlight=<?php echo (int) ($nextAppointment['id'] ?? 0); ?>" class="dashboard-view-details">View details</a></div></div>
+                        <div class="dashboard-upcoming-item"><div class="dashboard-date-tile" aria-label="<?php echo htmlspecialchars(patient_format_date($nextAppointment['appointment_date'] ?? '')); ?>"><span><?php echo $nextAppointmentDateStamp ? htmlspecialchars(strtoupper(date('M', $nextAppointmentDateStamp))) : 'DATE'; ?></span><strong><?php echo $nextAppointmentDateStamp ? (int) date('j', $nextAppointmentDateStamp) : '--'; ?></strong></div><div class="dashboard-upcoming-copy"><strong><?php echo htmlspecialchars(patient_booking_label($nextAppointment['booking_type'] ?? null)); ?></strong><div class="dashboard-upcoming-meta"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v3M16 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1 1V6a1 1 0 0 1 1-1Z"/></svg><?php echo htmlspecialchars(patient_format_date($nextAppointment['appointment_date'] ?? '')); ?></span><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><?php echo htmlspecialchars(patient_format_time($nextAppointment['appointment_time'] ?? '')); ?></span></div></div><div class="dashboard-upcoming-actions"><span class="dashboard-status-badge <?php echo htmlspecialchars($nextAppointmentStatusClass); ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><?php echo htmlspecialchars($nextAppointmentStatusLabel); ?></span><a href="patients_my_appointments?highlight=<?php echo (int) ($nextAppointment['id'] ?? 0); ?>" class="dashboard-view-details">View details</a></div></div>
                         <?php foreach (array_slice($upcomingAppointments, 1) as $upcomingAppointment): ?>
                             <?php $upcomingDateStamp = strtotime((string) ($upcomingAppointment['appointment_date'] ?? '')); $upcomingStatusClass = patient_status_class($upcomingAppointment['status'] ?? 'pending'); $upcomingStatusLabel = $upcomingStatusClass === 'cancelled' ? 'Cancelled' : ucfirst($upcomingStatusClass); ?>
-                            <div class="dashboard-upcoming-item"><div class="dashboard-date-tile" aria-label="<?php echo htmlspecialchars(patient_format_date($upcomingAppointment['appointment_date'] ?? '')); ?>"><span><?php echo $upcomingDateStamp ? htmlspecialchars(strtoupper(date('M', $upcomingDateStamp))) : 'DATE'; ?></span><strong><?php echo $upcomingDateStamp ? (int) date('j', $upcomingDateStamp) : '--'; ?></strong></div><div class="dashboard-upcoming-copy"><strong><?php echo htmlspecialchars(patient_booking_label($upcomingAppointment['booking_type'] ?? null)); ?></strong><div class="dashboard-upcoming-meta"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v3M16 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/></svg><?php echo htmlspecialchars(patient_format_date($upcomingAppointment['appointment_date'] ?? '')); ?></span><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><?php echo htmlspecialchars(patient_format_time($upcomingAppointment['appointment_time'] ?? '')); ?></span></div></div><div class="dashboard-upcoming-actions"><span class="dashboard-status-badge <?php echo htmlspecialchars($upcomingStatusClass); ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><?php echo htmlspecialchars($upcomingStatusLabel); ?></span><a href="patients_my_appointments.php?highlight=<?php echo (int) ($upcomingAppointment['id'] ?? 0); ?>" class="dashboard-view-details">View details</a></div></div>
+                            <div class="dashboard-upcoming-item"><div class="dashboard-date-tile" aria-label="<?php echo htmlspecialchars(patient_format_date($upcomingAppointment['appointment_date'] ?? '')); ?>"><span><?php echo $upcomingDateStamp ? htmlspecialchars(strtoupper(date('M', $upcomingDateStamp))) : 'DATE'; ?></span><strong><?php echo $upcomingDateStamp ? (int) date('j', $upcomingDateStamp) : '--'; ?></strong></div><div class="dashboard-upcoming-copy"><strong><?php echo htmlspecialchars(patient_booking_label($upcomingAppointment['booking_type'] ?? null)); ?></strong><div class="dashboard-upcoming-meta"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v3M16 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/></svg><?php echo htmlspecialchars(patient_format_date($upcomingAppointment['appointment_date'] ?? '')); ?></span><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><?php echo htmlspecialchars(patient_format_time($upcomingAppointment['appointment_time'] ?? '')); ?></span></div></div><div class="dashboard-upcoming-actions"><span class="dashboard-status-badge <?php echo htmlspecialchars($upcomingStatusClass); ?>"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><?php echo htmlspecialchars($upcomingStatusLabel); ?></span><a href="patients_my_appointments?highlight=<?php echo (int) ($upcomingAppointment['id'] ?? 0); ?>" class="dashboard-view-details">View details</a></div></div>
                             <?php if (!empty($upcomingAppointment['reschedule_request_id'])): ?><div class="profile-alert" style="margin-top:12px;">A reschedule request is waiting for clinic approval.</div><?php endif; ?>
                         <?php endforeach; ?>
                         <?php if (!empty($nextAppointment['reschedule_request_id'])): ?><div class="profile-alert" style="margin-top:12px;">A reschedule request is waiting for clinic approval.</div><?php endif; ?>
-                    <?php else: ?><div class="dashboard-empty-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v3M16 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="M8 14h8M8 17h5"/></svg><strong>No upcoming appointments</strong><p>You have no scheduled visits yet. Start a booking when you are ready.</p><a href="book_appointment.php?start=1" class="primary-btn">Book Appointment</a></div><?php endif; ?>
+                    <?php else: ?><div class="dashboard-empty-state"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v3M16 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="M8 14h8M8 17h5"/></svg><strong>No upcoming appointments</strong><p>You have no scheduled visits yet. Start a booking when you are ready.</p><a href="book_appointment?start=1" class="primary-btn">Book Appointment</a></div><?php endif; ?>
                 </section>
                 <section class="dashboard-card" id="recentHistoryPanel">
                     <div class="dashboard-card-header"><div class="dashboard-card-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.3-5.7"/><path d="M4 5v4h4M12 8v4l3 2"/></svg><div><h3>Recent History</h3><p>Your latest appointment and queue records.</p></div></div></div>
                     <div class="dashboard-history-tabs" role="tablist" aria-label="Recent history type"><button type="button" class="dashboard-history-tab is-active" role="tab" aria-selected="true" aria-controls="appointmentHistoryPanel" data-history-tab="appointments">Appointment History</button><button type="button" class="dashboard-history-tab" role="tab" aria-selected="false" aria-controls="queueHistoryPanel" data-history-tab="queue">Queue History</button></div>
                     <div class="dashboard-history-panel" id="appointmentHistoryPanel" role="tabpanel" data-history-panel="appointments"><?php if ($appointmentHistory): ?><div class="dashboard-history-table-wrap"><table class="dashboard-history-table"><thead><tr><th>Date</th><th>Service</th><th>Status</th></tr></thead><tbody><?php foreach ($appointmentHistory as $historyAppointment): ?><?php $historyAppointmentStatus = patient_status_class($historyAppointment['status'] ?? 'completed'); ?><tr><td><?php echo htmlspecialchars(patient_format_date($historyAppointment['appointment_date'] ?? '')); ?></td><td><?php echo htmlspecialchars(patient_booking_label($historyAppointment['booking_type'] ?? null)); ?></td><td><span class="dashboard-status-badge <?php echo htmlspecialchars($historyAppointmentStatus); ?>"><?php echo htmlspecialchars(ucfirst($historyAppointmentStatus)); ?></span></td></tr><?php endforeach; ?></tbody></table></div><?php else: ?><div class="dashboard-history-empty">No appointment history yet.</div><?php endif; ?></div>
                     <div class="dashboard-history-panel" id="queueHistoryPanel" role="tabpanel" data-history-panel="queue" hidden><?php if ($queueHistory): ?><div class="dashboard-history-table-wrap"><table class="dashboard-history-table"><thead><tr><th>Date</th><th>Queue No.</th><th>Status</th></tr></thead><tbody><?php foreach ($queueHistory as $historyQueue): ?><?php $historyQueueStatus = patient_status_class($historyQueue['status'] ?? 'completed'); ?><tr><td><?php echo htmlspecialchars(patient_format_date($historyQueue['queue_date'] ?? '')); ?></td><td><?php echo htmlspecialchars((string) ($historyQueue['queue_number'] ?? '--')); ?></td><td><span class="dashboard-status-badge <?php echo htmlspecialchars($historyQueueStatus); ?>"><?php echo htmlspecialchars(ucfirst($historyQueueStatus)); ?></span></td></tr><?php endforeach; ?></tbody></table></div><?php else: ?><div class="dashboard-history-empty">No queue history yet.</div><?php endif; ?></div>
-                    <div class="dashboard-history-footer"><a href="patients_appointment_history.php" class="dashboard-link" data-history-view-all>View All History <span aria-hidden="true">&rarr;</span></a></div>
+                    <div class="dashboard-history-footer"><a href="patients_appointment_history" class="dashboard-link" data-history-view-all>View All History <span aria-hidden="true">&rarr;</span></a></div>
                 </section>
             </div>
             <aside><section class="dashboard-card dashboard-profile-card" id="profile"><div class="dashboard-card-title"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.7-3.2 3.1-5 7-5s6.3 1.8 7 5"/></svg><h3>My Profile</h3></div><div class="dashboard-profile-identity"><?php if ($profilePhotoUrl): ?><img src="<?php echo htmlspecialchars($profilePhotoUrl); ?>" alt="Profile photo" class="patient-profile-avatar"><?php else: ?><span class="patient-profile-avatar"><?php echo htmlspecialchars($profileInitials); ?></span><?php endif; ?><div><strong><?php echo htmlspecialchars($profileDisplayName); ?></strong><span>My account</span></div></div><div class="dashboard-profile-progress"><div class="dashboard-profile-progress-head"><span>Profile completion</span><span><?php echo (int) $profileScore; ?>%</span></div><div class="progress-track" aria-label="Profile completeness"><div class="progress-bar" style="--value: <?php echo $profileScore; ?>%;"></div></div></div><div class="dashboard-contact-list" aria-label="Contact verification status"><div class="dashboard-contact-row"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg><div class="dashboard-contact-copy"><strong>Email</strong><span><?php echo htmlspecialchars($profileEmailMissing ? 'Add your email address' : (string) ($userDetails['email'] ?? '')); ?></span></div><span class="dashboard-contact-status<?php echo $profileEmailVerified ? '' : ' missing'; ?>"><?php echo $profileEmailMissing ? 'Not added' : ($profileEmailVerified ? 'Verified' : 'Needs review'); ?></span></div><div class="dashboard-contact-row"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 3.5 9 3l2 5-2.1 1.7a15 15 0 0 0 5.4 5.4L16 13l5 2 .5 2.4a2 2 0 0 1-2.1 2.4C11 19.2 4.8 13 4.2 4.6A2 2 0 0 1 6.6 3.5Z"/></svg><div class="dashboard-contact-copy"><strong>Contact number</strong><span><?php echo htmlspecialchars($profilePhoneMissing ? 'Add your contact number' : (string) ($userDetails['phone'] ?? '')); ?></span></div><span class="dashboard-contact-status<?php echo $profilePhoneVerified ? '' : ' missing'; ?>"><?php echo $profilePhoneMissing ? 'Not added' : ($profilePhoneVerified ? 'Verified' : 'Needs review'); ?></span></div></div><div class="dashboard-profile-note">Keep your contact details updated so the clinic can send appointment reminders.</div><button type="button" class="primary-btn" id="openProfileFromBtn">Edit My Profile</button></section></aside>
@@ -5257,7 +5257,7 @@ include 'includes/header.php';
                         <h3>Upcoming Appointments</h3>
                         <p>Your next clinic visits and booking status.</p>
                     </div>
-                    <a href="patients_view_appointments.php" class="plain-btn">See all</a>
+                    <a href="patients_view_appointments" class="plain-btn">See all</a>
                 </div>
 
                 <?php if ($nextAppointment): ?>
@@ -5293,7 +5293,7 @@ include 'includes/header.php';
                     <div class="empty-state">
                         <h3>No upcoming appointments</h3>
                         <p>You have no scheduled visits yet. Start a booking when you are ready.</p>
-                        <a href="book_appointment.php?start=1" class="primary-btn">Book Your First Appointment</a>
+                        <a href="book_appointment?start=1" class="primary-btn">Book Your First Appointment</a>
                     </div>
                 <?php else: ?>
                     <div class="appointment-list">
@@ -5400,7 +5400,7 @@ include 'includes/header.php';
                                     <?php if (in_array($statusClass, ['pending', 'confirmed'], true)): ?>
                                         <div class="appointment-action-stack <?php echo $canCancelAppointment ? 'has-cancel' : 'no-cancel'; ?>">
                                             <?php if ($canCancelAppointment): ?>
-                                                <form method="post" action="patients.php" data-patient-cancel-form>
+                                                <form method="post" action="patients" data-patient-cancel-form>
                                                     <input type="hidden" name="patient_action" value="cancel_appointment">
                                                     <input type="hidden" name="appointment_id" value="<?php echo (int) $appointment['id']; ?>">
                                                     <button type="submit" class="cancel-inline" data-cancel-message="Are you sure you want to cancel this appointment?">Cancel</button>
@@ -5426,13 +5426,13 @@ include 'includes/header.php';
                         <span>Showing <?php echo (int) $appointmentsShowingFrom; ?> to <?php echo (int) $appointmentsShowingTo; ?> of <?php echo (int) $upcomingCount; ?> appointments.</span>
                         <div class="pagination-controls">
                             <?php if ($appointmentsPage > 1): ?>
-                                <a class="pagination-btn" href="patients.php?upcoming_page=<?php echo $appointmentsPage - 1; ?>" aria-label="Previous appointments">&lsaquo;</a>
+                                <a class="pagination-btn" href="patients?upcoming_page=<?php echo $appointmentsPage - 1; ?>" aria-label="Previous appointments">&lsaquo;</a>
                             <?php else: ?>
                                 <span class="pagination-btn is-disabled" aria-hidden="true">&lsaquo;</span>
                             <?php endif; ?>
                             <span class="pagination-page" aria-current="page"><?php echo (int) $appointmentsPage; ?></span>
                             <?php if ($appointmentsPage < $appointmentsTotalPages): ?>
-                                <a class="pagination-btn" href="patients.php?upcoming_page=<?php echo $appointmentsPage + 1; ?>" aria-label="Next appointments">&rsaquo;</a>
+                                <a class="pagination-btn" href="patients?upcoming_page=<?php echo $appointmentsPage + 1; ?>" aria-label="Next appointments">&rsaquo;</a>
                             <?php else: ?>
                                 <span class="pagination-btn is-disabled" aria-hidden="true">&rsaquo;</span>
                             <?php endif; ?>
@@ -5585,7 +5585,7 @@ include 'includes/header.php';
                 <button type="button" class="profile-modal-close" id="closeProfileModal" aria-label="Close profile editor">&times;</button>
             </div>
             <div class="profile-modal-body">
-                <form method="post" action="patients.php?profile=1" class="profile-main-form" id="patientProfileForm" enctype="multipart/form-data">
+                <form method="post" action="patients?profile=1" class="profile-main-form" id="patientProfileForm" enctype="multipart/form-data">
                 <input type="hidden" name="profile_action" value="update_profile">
                 <input type="hidden" name="profile_photo_cropped" id="profile_photo_cropped" value="">
 
@@ -5778,7 +5778,7 @@ include 'includes/header.php';
                 </div>
                 </form>
 
-                <form method="post" action="patients.php?profile=1" class="profile-password-card" id="patientPasswordForm">
+                <form method="post" action="patients?profile=1" class="profile-password-card" id="patientPasswordForm">
                     <input type="hidden" name="profile_action" value="change_password">
                     <div class="profile-password-card-header">
                         <span class="profile-password-card-icon" aria-hidden="true">
@@ -5828,7 +5828,7 @@ include 'includes/header.php';
 
     <?php if ($pendingProfileChange): ?>
     <div class="profile-verification-overlay active" id="profileVerificationPopup" role="dialog" aria-modal="true" aria-labelledby="profileVerificationTitle">
-        <form method="post" action="patients.php?profile=verify" class="profile-verification-card">
+        <form method="post" action="patients?profile=verify" class="profile-verification-card">
             <h3 id="profileVerificationTitle">Verify email, phone, or password change</h3>
             <p>Enter the 6-digit code sent to <strong><?php echo htmlspecialchars((string) ($pendingProfileChange['masked'] ?? 'your contact')); ?></strong>. Your other profile details are saved, but sensitive changes need this final check.</p>
             <?php if ($profileMessage !== ''): ?>
@@ -5915,7 +5915,7 @@ include 'includes/header.php';
 
         function closeAllPatientAppointmentModals() {
             if (shouldReloadAfterSuccess && cancelSuccessModal && cancelSuccessModal.classList.contains('is-open')) {
-                window.location.href = 'patients.php';
+                window.location.href = 'patients';
                 return;
             }
             closePatientModal(detailModal);
@@ -6089,7 +6089,7 @@ include 'includes/header.php';
                 cancelYes.disabled = true;
                 cancelYes.textContent = 'Cancelling...';
                 try {
-                    const response = await fetch(form.action || 'patients.php', {
+                    const response = await fetch(form.action || 'patients', {
                         method: 'POST',
                         body: new FormData(form),
                         headers: {
@@ -6118,7 +6118,7 @@ include 'includes/header.php';
 
         if (cancelSuccessOk) {
             cancelSuccessOk.addEventListener('click', function() {
-                window.location.href = 'patients.php';
+                window.location.href = 'patients';
             });
         }
 
@@ -6635,7 +6635,7 @@ include 'includes/header.php';
             {
                 title: 'Calendar',
                 description: 'View the clinic calendar to check available doctors, services, dates, and appointment slots.',
-                target: 'a[href="patient_calendar.php"]'
+                target: 'a[href="patient_calendar"]'
             },
             {
                 title: 'Upcoming Appointments',
@@ -6645,7 +6645,7 @@ include 'includes/header.php';
             {
                 title: 'Book Appointment',
                 description: 'Use Book Appointments to choose a service or doctor, then select an available date and time.',
-                target: 'a[href^="book_appointment.php"]'
+                target: 'a[href^="book_appointment"]'
             },
             {
                 title: 'My Profile',
@@ -6660,12 +6660,12 @@ include 'includes/header.php';
             {
                 title: 'Appointment History',
                 description: 'Appointment History shows your past and current appointment records, including their statuses.',
-                target: 'a[href="patients_appointment_history.php"]'
+                target: 'a[href="patients_appointment_history"]'
             },
             {
                 title: 'Queue History',
                 description: 'Queue History shows your previous queue activity and visit records.',
-                target: 'a[href="patients_queue_history.php"]'
+                target: 'a[href="patients_queue_history"]'
             }
         ];
 
@@ -6764,13 +6764,13 @@ include 'includes/header.php';
         if (!overlay) return;
 
         var steps = [
-            { title: 'Calendar', body: 'View the clinic calendar to check available doctors, services, dates, and appointment slots.', target: 'a[href="patient_calendar.php"]', mobileTarget: '#mainNav a[href="patient_calendar.php"]' },
+            { title: 'Calendar', body: 'View the clinic calendar to check available doctors, services, dates, and appointment slots.', target: 'a[href="patient_calendar"]', mobileTarget: '#mainNav a[href="patient_calendar"]' },
             { title: 'Upcoming Appointments', body: 'See your next clinic visit, appointment status, queue number, and any pending reschedule request here.', target: '#upcomingAppointmentsPanel' },
-            { title: 'Book Appointment', body: 'Use Book Appointments to choose a service or doctor, then select an available date and time.', target: 'a[href^="book_appointment.php"]', mobileTarget: '#mainNav a[href^="book_appointment.php"]' },
+            { title: 'Book Appointment', body: 'Use Book Appointments to choose a service or doctor, then select an available date and time.', target: 'a[href^="book_appointment"]', mobileTarget: '#mainNav a[href^="book_appointment"]' },
             { title: 'My Profile', body: 'Open My Profile to update your contact details and keep your clinic information complete.', target: '#profile' },
             { title: 'History', body: 'Open History to review completed appointments and your queue records.', target: '.patient-history-toggle', mobileTarget: '#mainNav .patient-history-toggle' },
-            { title: 'Appointment History', body: 'Appointment History shows your past and current appointment records, including their statuses.', target: 'a[href="patients_appointment_history.php"]', mobileTarget: '#mainNav a[href="patients_appointment_history.php"]' },
-            { title: 'Queue History', body: 'Queue History shows your previous queue activity and visit records.', target: 'a[href="patients_queue_history.php"]', mobileTarget: '#mainNav a[href="patients_queue_history.php"]' }
+            { title: 'Appointment History', body: 'Appointment History shows your past and current appointment records, including their statuses.', target: 'a[href="patients_appointment_history"]', mobileTarget: '#mainNav a[href="patients_appointment_history"]' },
+            { title: 'Queue History', body: 'Queue History shows your previous queue activity and visit records.', target: 'a[href="patients_queue_history"]', mobileTarget: '#mainNav a[href="patients_queue_history"]' }
         ];
 
         var currentStep = 0;
@@ -7059,8 +7059,8 @@ include 'includes/header.php';
         if (!tabs.length || !panels.length) return;
 
         var historyLinks = {
-            appointments: 'patients_appointment_history.php',
-            queue: 'patients_queue_history.php'
+            appointments: 'patients_appointment_history',
+            queue: 'patients_queue_history'
         };
 
         tabs.forEach(function (tab) {
@@ -7085,12 +7085,12 @@ include 'includes/header.php';
         var upcomingPanel = document.getElementById('upcomingAppointmentsPanel');
         if (!upcomingPanel) return;
         upcomingPanel.querySelectorAll('a.dashboard-link, a.dashboard-view-details').forEach(function (link) {
-            var url = new URL(link.getAttribute('href') || 'patients_my_appointments.php', window.location.href);
-            url.pathname = url.pathname.replace(/patients_view_appointments\.php$/, 'patients_my_appointments.php');
+            var url = new URL(link.getAttribute('href') || 'patients_my_appointments', window.location.href);
+            url.pathname = url.pathname.replace(/patients_view_appointments$/, 'patients_my_appointments');
             link.href = url.pathname + url.search;
         });
     })();
     </script>
 
-<?php $appointmentPage = 'patients.php'; include __DIR__ . '/includes/appointment_reschedule_ui.php'; ?>
+<?php $appointmentPage = 'patients'; include __DIR__ . '/includes/appointment_reschedule_ui.php'; ?>
 <?php include 'includes/footer.php'; ?>

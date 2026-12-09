@@ -4,17 +4,17 @@ require_once 'config/database.php';
 require_once 'includes/appointment_booking.php';
 
 if (!isLoggedIn()) {
-    header('Location: index.php');
+    header('Location: index');
     exit();
 }
 
 $currentUser = getCurrentUser();
 $userRole = $currentUser['role'];
 $appointmentPage = [
-    'admin' => 'admin_view_appointments.php',
-    'doctor' => 'doctor_view_appointments.php',
-    'patient' => 'patients_view_appointments.php',
-][$userRole] ?? 'admin_view_appointments.php';
+    'admin' => 'admin_view_appointments',
+    'doctor' => 'doctor_view_appointments',
+    'patient' => 'patients_view_appointments',
+][$userRole] ?? 'admin_view_appointments';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: ' . $appointmentPage);

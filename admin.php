@@ -281,7 +281,7 @@ $showAdminNotificationsPage = isset($_GET['notifications']) && $_GET['notificati
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['mark_admin_notifications_read'])) {
     mark_admin_notifications_read($conn);
     $_SESSION['success'] = 'Notifications marked as read.';
-    header('Location: ' . ($showAdminNotificationsPage ? 'admin.php?notifications=1' : 'admin.php'));
+    header('Location: ' . ($showAdminNotificationsPage ? 'admin?notifications=1' : 'admin'));
     exit();
 }
 
@@ -3439,7 +3439,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 pwdIdMessage.textContent = "PWD ID could not be loaded.";
                 pwdIdMessage.hidden = false;
             };
-            pwdIdPreview.src = "pwd_id.php?patient_id=" + encodeURIComponent(patientId);
+            pwdIdPreview.src = "pwd_id?patient_id=" + encodeURIComponent(patientId);
             pwdIdModal.classList.add("is-open");
             pwdIdModal.setAttribute("aria-hidden", "false");
         });
@@ -3625,7 +3625,7 @@ document.addEventListener("DOMContentLoaded", function () {
             confirmActionProceed.disabled = true;
             confirmActionProceed.textContent = "Saving...";
             try {
-                var response = await fetch(form.action || "update_appointment_status.php", {
+                var response = await fetch(form.action || "update_appointment_status", {
                     method: "POST",
                     body: new FormData(form),
                     headers: {
@@ -3651,7 +3651,7 @@ document.addEventListener("DOMContentLoaded", function () {
 
     if (actionSuccessOk) {
         actionSuccessOk.addEventListener("click", function () {
-            window.location.href = "admin.php";
+            window.location.href = "admin";
         });
     }
 
@@ -3705,7 +3705,7 @@ document.addEventListener("DOMContentLoaded", function () {
     if (actionSuccessModal) {
         actionSuccessModal.addEventListener("click", function (event) {
             if (event.target === actionSuccessModal) {
-                window.location.href = "admin.php";
+                window.location.href = "admin";
             }
         });
     }
@@ -3792,7 +3792,7 @@ include 'includes/header.php';
                         $statusLabel = str_replace('_', ' ', $notificationType !== '' ? $notificationType : 'admin update');
                         $openUrl = trim((string) ($notification['target_url'] ?? ''));
                         if ($openUrl === '') {
-                            $openUrl = strpos($notificationType, 'appointment') !== false ? 'admin_view_appointments.php' : 'admin_accounts.php';
+                            $openUrl = strpos($notificationType, 'appointment') !== false ? 'admin_view_appointments' : 'admin_accounts';
                         }
                         $openLabel = strpos($notificationType, 'appointment') !== false ? 'Open appointment' : 'Open accounts';
                         ?>
@@ -3878,7 +3878,7 @@ include 'includes/header.php';
                 <span>Appointments</span>
                 <strong><?php echo $totalAppointments; ?></strong>
                 <small>All dates</small>
-                <a class="metric-link" href="admin_view_appointments.php?date_range=all">View appointments &rsaquo;</a>
+                <a class="metric-link" href="admin_view_appointments?date_range=all">View appointments &rsaquo;</a>
             </div>
         </div>
         <div class="metric-card alert">
@@ -3889,7 +3889,7 @@ include 'includes/header.php';
                 <span>Pending</span>
                 <strong><?php echo $pendingAppointments; ?></strong>
                 <small>All dates</small>
-                <a class="metric-link" href="admin_view_appointments.php?date_range=all&amp;status=pending">View pending &rsaquo;</a>
+                <a class="metric-link" href="admin_view_appointments?date_range=all&amp;status=pending">View pending &rsaquo;</a>
             </div>
         </div>
         <div class="metric-card ok">
@@ -3900,7 +3900,7 @@ include 'includes/header.php';
                 <span>Completed</span>
                 <strong><?php echo $completedAppointments; ?></strong>
                 <small>All dates</small>
-                <a class="metric-link" href="admin_view_appointments.php?date_range=all&amp;status=completed">View completed &rsaquo;</a>
+                <a class="metric-link" href="admin_view_appointments?date_range=all&amp;status=completed">View completed &rsaquo;</a>
             </div>
         </div>
     </section>
@@ -3914,7 +3914,7 @@ include 'includes/header.php';
                 <span>Confirmed</span>
                 <strong><?php echo $appointmentStatus['confirmed']; ?></strong>
                 <small>All dates</small>
-                <a class="metric-link" href="admin_view_appointments.php?date_range=all&amp;status=confirmed">View confirmed &rsaquo;</a>
+                <a class="metric-link" href="admin_view_appointments?date_range=all&amp;status=confirmed">View confirmed &rsaquo;</a>
             </div>
         </div>
         <div class="metric-card alert">
@@ -3925,7 +3925,7 @@ include 'includes/header.php';
                 <span>Reschedule</span>
                 <strong><?php echo $pendingRescheduleAppointments; ?></strong>
                 <small>Pending requests</small>
-                <a class="metric-link" href="admin_view_appointments.php?date_range=all&amp;status=reschedule">View reschedule &rsaquo;</a>
+                <a class="metric-link" href="admin_view_appointments?date_range=all&amp;status=reschedule">View reschedule &rsaquo;</a>
             </div>
         </div>
         <div class="metric-card cancelled">
@@ -3936,7 +3936,7 @@ include 'includes/header.php';
                 <span>Cancelled</span>
                 <strong><?php echo $appointmentStatus['cancelled']; ?></strong>
                 <small>All dates</small>
-                <a class="metric-link" href="admin_view_appointments.php?date_range=all&amp;status=cancelled">View cancelled &rsaquo;</a>
+                <a class="metric-link" href="admin_view_appointments?date_range=all&amp;status=cancelled">View cancelled &rsaquo;</a>
             </div>
         </div>
     </section>
@@ -4016,16 +4016,16 @@ include 'includes/header.php';
                                                 <button type="button" class="request-menu-trigger" aria-label="Open actions for <?php echo htmlspecialchars((string) $appointment['patient_name'], ENT_QUOTES, 'UTF-8'); ?>" aria-haspopup="menu" aria-expanded="false" data-action-menu-trigger>&#8943;</button>
                                                 <div class="request-actions-menu" role="menu" aria-label="Appointment actions">
                                                     <?php if ($adminCanRespond): ?>
-                                                        <form method="post" action="update_appointment_status.php" class="request-confirm-action">
+                                                        <form method="post" action="update_appointment_status" class="request-confirm-action">
                                                             <input type="hidden" name="appointment_id" value="<?php echo (int) $appointment['id']; ?>">
                                                             <input type="hidden" name="status" value="confirmed">
-                                                            <input type="hidden" name="return_url" value="admin.php">
+                                                            <input type="hidden" name="return_url" value="admin">
                                                             <button class="request-menu-item confirm" type="submit" role="menuitem" data-confirm-message="Are you sure you want to confirm this appointment request?">Confirm</button>
                                                         </form>
-                                                        <form method="post" action="update_appointment_status.php" class="request-cancel-action">
+                                                        <form method="post" action="update_appointment_status" class="request-cancel-action">
                                                             <input type="hidden" name="appointment_id" value="<?php echo (int) $appointment['id']; ?>">
                                                             <input type="hidden" name="status" value="cancelled">
-                                                            <input type="hidden" name="return_url" value="admin.php">
+                                                            <input type="hidden" name="return_url" value="admin">
                                                             <button class="request-menu-item cancel" type="submit" role="menuitem" data-confirm-message="Are you sure you want to cancel this appointment request?">Cancel</button>
                                                         </form>
                                                     <?php endif; ?>
@@ -4073,8 +4073,8 @@ include 'includes/header.php';
                     $appointmentRequestsLast = $appointmentRequestsTotal > 0
                         ? min($appointmentRequestsPage * $appointmentRequestsPerPage, $appointmentRequestsTotal)
                         : 0;
-                    $appointmentRequestsPreviousUrl = 'admin.php?appointment_page=' . max(1, $appointmentRequestsPage - 1) . '#appointment-requests';
-                    $appointmentRequestsNextUrl = 'admin.php?appointment_page=' . min($appointmentRequestsTotalPages, $appointmentRequestsPage + 1) . '#appointment-requests';
+                    $appointmentRequestsPreviousUrl = 'admin?appointment_page=' . max(1, $appointmentRequestsPage - 1) . '#appointment-requests';
+                    $appointmentRequestsNextUrl = 'admin?appointment_page=' . min($appointmentRequestsTotalPages, $appointmentRequestsPage + 1) . '#appointment-requests';
                     ?>
                     <div class="appointment-request-pagination" aria-label="Appointment request pagination">
                         <p class="pagination-summary">
@@ -4179,13 +4179,13 @@ include 'includes/header.php';
                                                         data-requested-schedule="<?php echo htmlspecialchars($rescheduleRequested, ENT_QUOTES, 'UTF-8'); ?>"
                                                         data-reschedule-reason="<?php echo htmlspecialchars(trim((string) ($request['reschedule_reason'] ?? '')) ?: 'Not provided', ENT_QUOTES, 'UTF-8'); ?><?php echo trim((string) ($request['reschedule_reason_details'] ?? '')) !== '' ? htmlspecialchars(' - ' . trim((string) $request['reschedule_reason_details']), ENT_QUOTES, 'UTF-8') : ''; ?>"
                                                     >Details</button>
-                                                    <form method="post" action="process_reschedule_request.php">
+                                                    <form method="post" action="process_reschedule_request">
                                                         <input type="hidden" name="request_id" value="<?php echo (int) ($request['reschedule_request_id'] ?? 0); ?>">
                                                         <input type="hidden" name="action" value="approve">
-                                                        <input type="hidden" name="return_url" value="admin.php#appointment-requests">
+                                                        <input type="hidden" name="return_url" value="admin#appointment-requests">
                                                         <button type="submit" class="btn btn-confirm" data-confirm-message="Approve this reschedule request?">Approve</button>
                                                     </form>
-                                                    <button type="button" class="btn btn-cancel" data-open-rejection data-request-id="<?php echo (int) ($request['reschedule_request_id'] ?? 0); ?>" data-return-url="admin.php#appointment-requests">Reject</button>
+                                                    <button type="button" class="btn btn-cancel" data-open-rejection data-request-id="<?php echo (int) ($request['reschedule_request_id'] ?? 0); ?>" data-return-url="admin#appointment-requests">Reject</button>
                                                 </div>
                                             </td>
                                         </tr>
@@ -4220,7 +4220,7 @@ include 'includes/header.php';
                         </div>
                     <?php endforeach; ?>
                 </div>
-                <a class="btn secondary doctor-schedule-link" href="admin_doctors.php">View full schedule</a>
+                <a class="btn secondary doctor-schedule-link" href="admin_doctors">View full schedule</a>
             <?php endif; ?>
         </div>
     </section>
@@ -4238,7 +4238,7 @@ include 'includes/header.php';
             <details class="queue-add-details">
                 <summary class="queue-add-button">+ Add to Queue</summary>
                 <div class="queue-add-panel">
-                    <form class="queue-form-grid" method="post" action="admin.php#queue-management">
+                    <form class="queue-form-grid" method="post" action="admin#queue-management">
                         <input type="hidden" name="queue_action" value="add">
                         <label>
                             Patient
@@ -4402,7 +4402,7 @@ include 'includes/header.php';
                         <span>Time Called <strong><?php echo htmlspecialchars(admin_time_label($nowServing['time_called'] ?? null)); ?></strong></span>
                     </div>
                     <div class="now-serving-actions">
-                        <form method="post" action="admin.php#queue-management">
+                        <form method="post" action="admin#queue-management">
                             <input type="hidden" name="queue_action" value="complete">
                             <input type="hidden" name="queue_id" value="<?php echo (int) $nowServing['id']; ?>">
                             <button class="btn" type="submit">Mark as Completed</button>
@@ -4415,7 +4415,7 @@ include 'includes/header.php';
                     <div class="now-serving-details">
                         <span>Status <strong>Ready</strong></span>
                     </div>
-                    <form method="post" action="admin.php#queue-management">
+                    <form method="post" action="admin#queue-management">
                         <input type="hidden" name="queue_action" value="call_next">
                         <button class="btn" type="submit">Call Next</button>
                     </form>
@@ -4532,7 +4532,7 @@ include 'includes/header.php';
         </div>
     </div>
 
-    <?php $appointmentPage = 'admin.php'; include __DIR__ . '/includes/appointment_reschedule_ui.php'; ?>
+    <?php $appointmentPage = 'admin'; include __DIR__ . '/includes/appointment_reschedule_ui.php'; ?>
 
     <div class="admin-modal" id="rescheduleRejectionModal" aria-hidden="true">
         <div class="admin-modal-card" role="dialog" aria-modal="true" aria-labelledby="rescheduleRejectionTitle">
@@ -4540,7 +4540,7 @@ include 'includes/header.php';
                 <div><h2 id="rescheduleRejectionTitle">Reject reschedule request</h2><p>Explain why the requested schedule cannot be approved.</p></div>
                 <button class="admin-modal-close" type="button" data-close-rejection-modal aria-label="Close">&times;</button>
             </div>
-            <form method="post" action="process_reschedule_request.php" id="rescheduleRejectionForm">
+            <form method="post" action="process_reschedule_request" id="rescheduleRejectionForm">
                 <div class="admin-rejection-reason">
                     <input type="hidden" name="request_id" id="rescheduleRejectionRequestId">
                     <input type="hidden" name="action" value="reject">

@@ -47,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['slot_action'] ?? '') === '
             'message' => 'The slot settings could not be saved. Please try again.',
         ];
     }
-    header('Location: slot_management.php');
+    header('Location: slot_management');
     exit;
 }
 

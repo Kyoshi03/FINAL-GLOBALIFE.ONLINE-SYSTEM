@@ -278,10 +278,10 @@ document.addEventListener("DOMContentLoaded", function () {
     if (scheduleModal) {
         document.body.style.overflow = "hidden";
         scheduleModal.addEventListener("click", function (event) {
-            if (event.target === scheduleModal) window.location.href = "receptionist_doctors.php";
+            if (event.target === scheduleModal) window.location.href = "receptionist_doctors";
         });
         document.addEventListener("keydown", function (event) {
-            if (event.key === "Escape") window.location.href = "receptionist_doctors.php";
+            if (event.key === "Escape") window.location.href = "receptionist_doctors";
         });
     }
 
@@ -418,7 +418,7 @@ include 'includes/header.php';
                         <h2 id="scheduleEditorTitle">Edit schedule</h2>
                         <p><?php echo htmlspecialchars($editDoctor['full_name']); ?> - <?php echo htmlspecialchars($editDoctor['specialty'] ?: 'No specialty'); ?></p>
                     </div>
-                    <a class="modal-close" href="receptionist_doctors.php" aria-label="Close schedule editor">X</a>
+                    <a class="modal-close" href="receptionist_doctors" aria-label="Close schedule editor">X</a>
                 </div>
 
                 <div class="schedule-modal-body">

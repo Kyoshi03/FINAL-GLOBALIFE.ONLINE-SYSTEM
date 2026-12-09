@@ -16,7 +16,7 @@ require_once 'includes/pregnancy.php';
 pwd_id_cleanup_old_pending_files();
 
 if (empty($_SESSION['pending_patient_registration']['data'])) {
-    header('Location: register_patient.php');
+    header('Location: register_patient');
     exit();
 }
 
@@ -48,7 +48,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($action === 'cancel') {
         pwd_id_cleanup_pending_file($pending['data']['pwd_id_pending_path'] ?? null);
         unset($_SESSION['pending_patient_registration']);
-        header('Location: register_patient.php' . ($isVerificationModal ? '?modal=1' : ''));
+        header('Location: register_patient' . ($isVerificationModal ? '?modal=1' : ''));
         exit();
     }
 
@@ -298,7 +298,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         'display_name' => $displayName,
                     ];
                     unset($_SESSION['pending_patient_registration']);
-                    header('Location: register_patient.php?created=1' . ($isVerificationModal ? '&modal=1' : ''));
+                    header('Location: register_patient?created=1' . ($isVerificationModal ? '&modal=1' : ''));
                     exit();
                 }
                 }
@@ -310,8 +310,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $pageTitle = 'Verify Account | Globalife Medical Laboratory & Polyclinic';
 $headerBrandOnly = true;
 $headerNavigationTarget = '_top';
-$publicLoginHref = 'index.php#patient-login';
-$publicSignUpHref = 'register_patient.php';
+$publicLoginHref = '/#patient-login';
+$publicSignUpHref = 'register_patient';
 $additionalStyles = '
     body { background:#eef7fc; min-height:100vh; }
     .verify-page { min-height:calc(100vh - 92px); display:grid; place-items:center; padding:34px 20px; box-sizing:border-box; }
@@ -374,7 +374,7 @@ include 'includes/header.php';
             <div class="notice success"><?php echo htmlspecialchars($success); ?></div>
         <?php endif; ?>
 
-        <form method="POST" action="verify_patient_email.php">
+        <form method="POST" action="verify_patient_email">
             <?php echo clinic_csrf_field(); ?>
             <input type="hidden" name="action" value="verify">
                 <?php if ($isVerificationModal): ?>
@@ -404,7 +404,7 @@ include 'includes/header.php';
         </p>
 
         <div class="secondary-actions">
-            <form method="POST" action="verify_patient_email.php">
+            <form method="POST" action="verify_patient_email">
                 <?php echo clinic_csrf_field(); ?>
                 <input type="hidden" name="action" value="resend">
                 <?php if ($isVerificationModal): ?>
@@ -412,7 +412,7 @@ include 'includes/header.php';
                 <?php endif; ?>
                 <button type="submit" class="link-btn">Resend code</button>
             </form>
-            <form method="POST" action="verify_patient_email.php">
+            <form method="POST" action="verify_patient_email">
                 <?php echo clinic_csrf_field(); ?>
                 <input type="hidden" name="action" value="cancel">
                 <?php if ($isVerificationModal): ?>

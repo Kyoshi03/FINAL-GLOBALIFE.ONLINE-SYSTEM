@@ -264,7 +264,7 @@ $requestScheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'h
 $requestHost = (string) ($_SERVER['HTTP_HOST'] ?? 'globallife.online');
 $requestDirectory = str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/')));
 $requestDirectory = $requestDirectory === '/' ? '' : rtrim($requestDirectory, '/');
-$walkInRegistrationUrl = $requestScheme . '://' . $requestHost . $requestDirectory . '/register_patient.php?source=walkin_qr';
+$walkInRegistrationUrl = $requestScheme . '://' . $requestHost . $requestDirectory . '/register_patient?source=walkin_qr';
 $walkInQrImageUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=300x300&margin=12&data=' . rawurlencode($walkInRegistrationUrl);
 $walkInQrFallbackImageUrl = 'storage/qr/walkin_registration_local.png';
 $walkInQrFallbackReady = is_file(__DIR__ . '/' . $walkInQrFallbackImageUrl);
@@ -1282,7 +1282,7 @@ include 'includes/header.php';
                     </div>
                 <?php endif; ?>
 
-                <form method="POST" action="register_patient_receptionist.php" enctype="multipart/form-data" autocomplete="off">
+                <form method="POST" action="register_patient_receptionist" enctype="multipart/form-data" autocomplete="off">
                     <?php echo clinic_csrf_field(); ?>
                     <div class="form-section">
                         <div class="section-head">
@@ -1749,7 +1749,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
     populateRprBarangays(<?php echo json_encode($rprSelectedBarangay, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES); ?>);
 
-    const registrationForm = document.querySelector('form[action="register_patient_receptionist.php"]');
+    const registrationForm = document.querySelector('form[action="register_patient_receptionist"]');
     const dateOfBirthInput = document.getElementById('date_of_birth');
     const dobPicker = document.getElementById('rprDobPicker');
     const dobPickerButton = document.getElementById('rprDobPickerButton');

@@ -32,8 +32,8 @@ if (function_exists('getDBConnection') && function_exists('clinic_info_get')) {
     }
 }
 $currentUser = isLoggedIn() ? getCurrentUser() : null;
-$headerLoginHref = $publicLoginHref ?? 'login.php';
-$headerSignUpHref = $publicSignUpHref ?? 'register_patient.php';
+$headerLoginHref = $publicLoginHref ?? 'login';
+$headerSignUpHref = $publicSignUpHref ?? 'register_patient';
 $headerPatientPhotoUrl = $headerPatientPhotoUrl ?? null;
 $headerPatientInitials = $headerPatientInitials ?? ($profileInitials ?? null);
 $headerPatientDisplayName = $headerPatientDisplayName ?? null;
@@ -43,7 +43,7 @@ $headerNavigationTarget = isset($headerNavigationTarget) && $headerNavigationTar
     : '';
 $currentPage = basename($_SERVER['PHP_SELF'] ?? '');
 $currentPageClass = 'page-' . preg_replace('/[^a-z0-9]+/i', '-', pathinfo($currentPage, PATHINFO_FILENAME) ?: 'app');
-$logoHref = 'index.php';
+$logoHref = '/';
 if ($currentPage === 'index.php') {
     $logoHref = '#home';
 }
@@ -1706,13 +1706,13 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
             word-break: normal;
             overflow-wrap: anywhere;
         }
-        body.app-layout.app-role-patient nav a[href*="book_appointment.php"] .nav-label {
+        body.app-layout.app-role-patient nav a[href*="book_appointment"] .nav-label {
             max-width: 100%;
             overflow: visible;
             text-overflow: clip;
             white-space: normal;
         }
-        body.app-layout.app-role-patient nav a[href*="book_appointment.php"] .nav-booking-label-secondary {
+        body.app-layout.app-role-patient nav a[href*="book_appointment"] .nav-booking-label-secondary {
             display: block;
         }
         body.app-layout nav a:hover,
@@ -2143,14 +2143,14 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
             white-space: nowrap;
             line-height: 1.05;
         }
-        body.app-layout.app-role-patient nav a[href*="book_appointment.php"] .nav-label {
+        body.app-layout.app-role-patient nav a[href*="book_appointment"] .nav-label {
             max-width: 100%;
             overflow: visible;
             text-overflow: clip;
             white-space: normal;
             overflow-wrap: anywhere;
         }
-        body.app-layout.app-role-patient nav a[href*="book_appointment.php"] .nav-booking-label-secondary {
+        body.app-layout.app-role-patient nav a[href*="book_appointment"] .nav-booking-label-secondary {
             display: block;
         }
         body.app-layout .nav-ui-icon {
@@ -2835,7 +2835,7 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
                 <nav id="mainNav" class="<?php echo isLoggedIn() ? 'role-' . htmlspecialchars((string) $currentUser['role']) : 'role-public'; ?>">
                 <?php if (isLoggedIn()): ?>
                     <?php if ($currentUser['role'] === 'admin'): ?>
-                        <a href="admin.php" class="has-svg-icon <?php echo basename($_SERVER['PHP_SELF']) === 'admin.php' ? 'active' : ''; ?>">
+                        <a href="admin" class="has-svg-icon <?php echo basename($_SERVER['PHP_SELF']) === 'admin.php' ? 'active' : ''; ?>">
                             <span class="nav-ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1v-9.5z"/></svg></span>
                             <span class="nav-label">Dashboard</span>
                         </a>
@@ -2851,8 +2851,8 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
                             </button>
                             <div class="nav-submenu <?php echo $isAdminUserManagementOpen ? 'is-open' : ''; ?>" id="adminUserManagementSubmenu">
                                 <div class="nav-submenu-inner">
-                                    <a href="admin_accounts.php" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'admin_accounts.php' ? 'active' : ''; ?>">Manage Users</a>
-                                    <a href="register_patient_receptionist.php" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'register_patient_receptionist.php' ? 'active' : ''; ?>">Register Patient</a>
+                                    <a href="admin_accounts" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'admin_accounts.php' ? 'active' : ''; ?>">Manage Users</a>
+                                    <a href="register_patient_receptionist" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'register_patient_receptionist.php' ? 'active' : ''; ?>">Register Patient</a>
                                 </div>
                             </div>
                         </div>
@@ -2873,8 +2873,8 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
                             </button>
                             <div class="nav-submenu <?php echo $isAdminAppointmentsOpen ? 'is-open' : ''; ?>" id="adminAppointmentsSubmenu">
                                 <div class="nav-submenu-inner">
-                                    <a href="admin_view_appointments.php" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'admin_view_appointments.php' ? 'active' : ''; ?>">Schedule</a>
-                                    <a href="admin_calendar.php" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'admin_calendar.php' ? 'active' : ''; ?>">Calendar</a>
+                                    <a href="admin_view_appointments" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'admin_view_appointments.php' ? 'active' : ''; ?>">Schedule</a>
+                                    <a href="admin_calendar" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'admin_calendar.php' ? 'active' : ''; ?>">Calendar</a>
                                 </div>
                             </div>
                         </div>
@@ -2890,8 +2890,8 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
                             </button>
                             <div class="nav-submenu <?php echo $isAdminQueueOpen ? 'is-open' : ''; ?>" id="adminQueueSubmenu">
                                 <div class="nav-submenu-inner">
-                                    <a href="admin_queue.php" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'admin_queue.php' ? 'active' : ''; ?>">Queuing</a>
-                                    <a href="queue_history.php" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'queue_history.php' ? 'active' : ''; ?>">Queue History</a>
+                                    <a href="admin_queue" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'admin_queue.php' ? 'active' : ''; ?>">Queuing</a>
+                                    <a href="queue_history" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'queue_history.php' ? 'active' : ''; ?>">Queue History</a>
                                 </div>
                             </div>
                         </div>
@@ -2907,12 +2907,12 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
                             </button>
                             <div class="nav-submenu <?php echo $isAdminLabOpen ? 'is-open' : ''; ?>" id="adminLabServicesSubmenu">
                                 <div class="nav-submenu-inner">
-                                    <a href="admin_lab_services.php" class="nav-subitem <?php echo in_array(basename($_SERVER['PHP_SELF']), ['admin_lab_services.php', 'receptionist_lab_services.php'], true) ? 'active' : ''; ?>">Laboratory Services</a>
-                                    <a href="admin_lab_sales_report.php" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'admin_lab_sales_report.php' ? 'active' : ''; ?>">Sales Report</a>
+                                    <a href="admin_lab_services" class="nav-subitem <?php echo in_array(basename($_SERVER['PHP_SELF']), ['admin_lab_services.php', 'receptionist_lab_services.php'], true) ? 'active' : ''; ?>">Laboratory Services</a>
+                                    <a href="admin_lab_sales_report" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'admin_lab_sales_report.php' ? 'active' : ''; ?>">Sales Report</a>
                                 </div>
                             </div>
                         </div>
-                        <a href="admin_doctors.php" class="has-svg-icon admin-doctor-nav-link <?php echo in_array(basename($_SERVER['PHP_SELF']), ['admin_doctors.php', 'receptionist_doctors.php', 'doctor_schedules.php'], true) ? 'active' : ''; ?>">
+                        <a href="admin_doctors" class="has-svg-icon admin-doctor-nav-link <?php echo in_array(basename($_SERVER['PHP_SELF']), ['admin_doctors.php', 'receptionist_doctors.php', 'doctor_schedules.php'], true) ? 'active' : ''; ?>">
                             <span class="nav-ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v6"/><path d="M9 6h6"/><path d="M6 21v-3a6 6 0 0 1 12 0v3"/><path d="M8 13a4 4 0 1 1 8 0"/></svg></span>
                             <span class="nav-label">Manage Doctors</span>
                         </a>
@@ -2928,9 +2928,9 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
                             </button>
                             <div class="nav-submenu <?php echo $isAdminSettingsOpen ? 'is-open' : ''; ?>" id="adminSettingsSubmenu">
                                 <div class="nav-submenu-inner">
-                                    <a href="clinic_information.php" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'clinic_information.php' ? 'active' : ''; ?>">Clinic Information</a>
-                                    <a href="email_sms.php" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'email_sms.php' ? 'active' : ''; ?>">Email/SMS Settings</a>
-                                    <a href="slot_management.php" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'slot_management.php' ? 'active' : ''; ?>">Slot Management</a>
+                                    <a href="clinic_information" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'clinic_information.php' ? 'active' : ''; ?>">Clinic Information</a>
+                                    <a href="email_sms" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'email_sms.php' ? 'active' : ''; ?>">Email/SMS Settings</a>
+                                    <a href="slot_management" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'slot_management.php' ? 'active' : ''; ?>">Slot Management</a>
                                 </div>
                             </div>
                         </div>
@@ -2947,23 +2947,23 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
                             </button>
                             <div class="nav-submenu" id="adminMobileMoreSubmenu">
                                 <div class="nav-submenu-inner">
-                                    <a href="admin_doctors.php" class="nav-subitem">Manage Doctors</a>
-                                    <a href="clinic_information.php" class="nav-subitem">Clinic Information</a>
-                                    <a href="email_sms.php" class="nav-subitem">Email/SMS Settings</a>
-                                    <a href="slot_management.php" class="nav-subitem">Slot Management</a>
+                                    <a href="admin_doctors" class="nav-subitem">Manage Doctors</a>
+                                    <a href="clinic_information" class="nav-subitem">Clinic Information</a>
+                                    <a href="email_sms" class="nav-subitem">Email/SMS Settings</a>
+                                    <a href="slot_management" class="nav-subitem">Slot Management</a>
                                 </div>
                             </div>
                         </div>
                     <?php elseif ($currentUser['role'] === 'doctor'): ?>
-                        <a href="doctor.php" class="has-svg-icon <?php echo basename($_SERVER['PHP_SELF']) === 'doctor.php' ? 'active' : ''; ?>">
+                        <a href="doctor" class="has-svg-icon <?php echo basename($_SERVER['PHP_SELF']) === 'doctor.php' ? 'active' : ''; ?>">
                             <span class="nav-ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1v-9.5z"/></svg></span>
                             <span class="nav-label">Dashboard</span>
                         </a>
-                        <a href="doctor_view_appointments.php" class="has-svg-icon <?php echo basename($_SERVER['PHP_SELF']) === 'doctor_view_appointments.php' ? 'active' : ''; ?>">
+                        <a href="doctor_view_appointments" class="has-svg-icon <?php echo basename($_SERVER['PHP_SELF']) === 'doctor_view_appointments.php' ? 'active' : ''; ?>">
                             <span class="nav-ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 3v3M16 3v3M5 8h14M6 5h12a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"/><path d="m8.5 14 2 2 5-5"/></svg></span>
                             <span class="nav-label">Appointments</span>
                         </a>
-                        <a href="doctor_patients.php" class="has-svg-icon <?php echo in_array(basename($_SERVER['PHP_SELF']), ['doctor_patients.php', 'doctor_patient.php'], true) ? 'active' : ''; ?>">
+                        <a href="doctor_patients" class="has-svg-icon <?php echo in_array(basename($_SERVER['PHP_SELF']), ['doctor_patients.php', 'doctor_patient.php'], true) ? 'active' : ''; ?>">
                             <span class="nav-ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/><path d="M20 8v6M17 11h6"/></svg></span>
                             <span class="nav-label">Patient List</span>
                         </a>
@@ -2981,15 +2981,15 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
                             <?php endif; ?>
                             <span class="user-name"><?php echo htmlspecialchars($patientHeaderFirstName); ?></span>
                         </div>
-                        <a href="patients.php" class="has-svg-icon <?php echo basename($_SERVER['PHP_SELF']) === 'patients.php' ? 'active' : ''; ?>">
+                        <a href="patients" class="has-svg-icon <?php echo basename($_SERVER['PHP_SELF']) === 'patients.php' ? 'active' : ''; ?>">
                             <span class="nav-ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1v-9.5z"/></svg></span>
                             <span class="nav-label">Dashboard</span>
                         </a>
-                        <a href="patient_calendar.php" class="has-svg-icon <?php echo basename($_SERVER['PHP_SELF']) === 'patient_calendar.php' ? 'active' : ''; ?>">
+                        <a href="patient_calendar" class="has-svg-icon <?php echo basename($_SERVER['PHP_SELF']) === 'patient_calendar.php' ? 'active' : ''; ?>">
                             <span class="nav-ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 3v3M16 3v3M5 8h14M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 12h3M13 12h3M8 16h3M13 16h3"/></svg></span>
                             <span class="nav-label">Calendar</span>
                         </a>
-                        <a href="patients_my_appointments.php" class="has-svg-icon <?php echo in_array(basename($_SERVER['PHP_SELF']), ['book_appointment.php', 'patients_view_appointments.php', 'patients_my_appointments.php'], true) ? 'active' : ''; ?>">
+                        <a href="patients_my_appointments" class="has-svg-icon <?php echo in_array(basename($_SERVER['PHP_SELF']), ['book_appointment.php', 'patients_view_appointments.php', 'patients_my_appointments.php'], true) ? 'active' : ''; ?>">
                             <span class="nav-ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M7 3v3M17 3v3M4.5 9h15M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M12 12v5M9.5 14.5h5"/></svg></span>
                             <span class="nav-label">Appointments</span>
                         </a>
@@ -3005,13 +3005,13 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
                             </button>
                             <div class="nav-submenu" id="patientHistorySubmenu">
                                 <div class="nav-submenu-inner">
-                                    <a href="patients_appointment_history.php" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'patients_appointment_history.php' ? 'active' : ''; ?>">Appointment History</a>
-                                    <a href="patients_queue_history.php" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'patients_queue_history.php' ? 'active' : ''; ?>">Queue History</a>
+                                    <a href="patients_appointment_history" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'patients_appointment_history.php' ? 'active' : ''; ?>">Appointment History</a>
+                                    <a href="patients_queue_history" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'patients_queue_history.php' ? 'active' : ''; ?>">Queue History</a>
                                 </div>
                             </div>
                         </div>
                     <?php endif; ?>
-                    <form action="logout.php" method="post" style="display:inline;" class="logout-form">
+                    <form action="logout" method="post" style="display:inline;" class="logout-form">
                         <button type="submit" class="logout-btn">Log Out</button>
                     </form>
                 <?php else: ?>
@@ -3034,13 +3034,13 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
         $patientTopbarProfileHref = dashboardForRole((string) ($currentUser['role'] ?? 'patient'));
         $patientTopbarSettingsHref = $patientTopbarProfileHref;
         if (($currentUser['role'] ?? '') === 'doctor') {
-            $patientTopbarProfileHref = 'change_password.php';
-            $patientTopbarSettingsHref = 'change_password.php';
+            $patientTopbarProfileHref = 'change_password';
+            $patientTopbarSettingsHref = 'change_password';
         }
         if ($currentPage === 'patients.php') {
             $patientTopbarTitle = 'Dashboard';
-            $patientTopbarProfileHref = 'patients.php?profile=1';
-            $patientTopbarSettingsHref = 'patients.php?profile=1';
+            $patientTopbarProfileHref = 'patients?profile=1';
+            $patientTopbarSettingsHref = 'patients?profile=1';
             if (isset($_GET['profile'])) {
                 $patientTopbarTitle = 'My Profile';
             } elseif (isset($_GET['notifications'])) {
@@ -3048,31 +3048,31 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
             }
         } elseif ($currentPage === 'admin.php') {
             $patientTopbarTitle = isset($_GET['notifications']) ? 'Notifications' : 'Dashboard';
-            $patientTopbarSettingsHref = 'clinic_information.php';
+            $patientTopbarSettingsHref = 'clinic_information';
         } elseif ($currentPage === 'clinic_notifications.php') {
             $patientTopbarTitle = 'Notifications';
         } elseif ($currentPage === 'book_appointment.php') {
             $patientTopbarTitle = 'Book Appointment';
-            $patientTopbarProfileHref = 'patients.php?profile=1';
-            $patientTopbarSettingsHref = 'patients.php?profile=1';
+            $patientTopbarProfileHref = 'patients?profile=1';
+            $patientTopbarSettingsHref = 'patients?profile=1';
         } elseif (in_array($currentPage, ['admin_view_appointments.php', 'doctor_view_appointments.php', 'patients_view_appointments.php', 'patients_appointment_history.php'], true)) {
             $patientTopbarTitle = ($currentUser['role'] ?? '') === 'patient'
                 ? ((strtolower(trim((string) ($_GET['view'] ?? 'active'))) === 'history') ? 'Appointment History' : 'My Appointments')
                 : 'Appointments';
             if (($currentUser['role'] ?? '') === 'patient') {
-                $patientTopbarProfileHref = 'patients.php?profile=1';
-                $patientTopbarSettingsHref = 'patients.php?profile=1';
+                $patientTopbarProfileHref = 'patients?profile=1';
+                $patientTopbarSettingsHref = 'patients?profile=1';
             }
         } elseif ($currentPage === 'admin_accounts.php') {
             $patientTopbarTitle = 'User Management';
-            $patientTopbarSettingsHref = 'clinic_information.php';
+            $patientTopbarSettingsHref = 'clinic_information';
         } elseif ($currentPage === 'change_password.php') {
             $patientTopbarTitle = 'Change Password';
         } elseif ($currentPage === 'admin_queue.php') {
             $patientTopbarTitle = 'Queue Management';
         } elseif ($currentPage === 'queue_history.php') {
             $patientTopbarTitle = 'Queue History';
-            $patientTopbarSettingsHref = 'clinic_information.php';
+            $patientTopbarSettingsHref = 'clinic_information';
         } elseif ($currentPage === 'admin_lab_services.php' || $currentPage === 'receptionist_lab_services.php') {
             $patientTopbarTitle = 'Laboratory Services';
         } elseif ($currentPage === 'admin_doctors.php' || $currentPage === 'receptionist_doctors.php') {
@@ -3103,15 +3103,15 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
         }
         $topbarRole = (string) ($currentUser['role'] ?? '');
         $topbarAppointmentsHref = $topbarRole === 'patient'
-            ? 'patients_my_appointments.php'
-            : ($topbarRole === 'doctor' ? 'doctor_view_appointments.php' : 'admin_view_appointments.php');
+            ? 'patients_my_appointments'
+            : ($topbarRole === 'doctor' ? 'doctor_view_appointments' : 'admin_view_appointments');
         $topbarCalendarHref = '';
         $topbarNotificationsHref = $topbarRole === 'patient'
-            ? 'patients.php?notifications=1'
-            : ($topbarRole === 'admin' ? 'admin.php?notifications=1' : ($topbarRole === 'doctor' ? 'clinic_notifications.php' : $patientTopbarDashboardHref));
+            ? 'patients?notifications=1'
+            : ($topbarRole === 'admin' ? 'admin?notifications=1' : ($topbarRole === 'doctor' ? 'clinic_notifications' : $patientTopbarDashboardHref));
         $topbarMarkNotificationsUrl = $topbarRole === 'admin'
-            ? 'mark_admin_notifications.php'
-            : ($topbarRole === 'doctor' ? 'mark_clinic_notifications.php' : 'mark_patient_notifications.php');
+            ? 'mark_admin_notifications'
+            : ($topbarRole === 'doctor' ? 'mark_clinic_notifications' : 'mark_patient_notifications');
         ?>
         <div class="patient-app-topbar" aria-label="Workspace toolbar">
             <div class="topbar-breadcrumb<?php echo $topbarParentTitle === '' ? ' is-title-only' : ''; ?>" aria-label="Page location">
@@ -3152,11 +3152,11 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
                                     $notificationUrl = trim((string) ($notification['target_url'] ?? ''));
                                     if ($notificationUrl === '') {
                                         $notificationUrl = $topbarRole === 'admin'
-                                            ? 'admin.php?notifications=1#notification-' . (int) ($notification['id'] ?? 0)
+                                            ? 'admin?notifications=1#notification-' . (int) ($notification['id'] ?? 0)
                                             : $topbarAppointmentsHref;
                                     }
-                                    if (strpos($notificationUrl, 'view_appointments.php') === 0) {
-                                        $notificationUrl = $topbarAppointmentsHref . substr($notificationUrl, strlen('view_appointments.php'));
+                                    if (!preg_match('/^(?:https?:)?\/\//i', $notificationUrl)) {
+                                        $notificationUrl = preg_replace('/\.php(?=[?#]|$)/i', '', $notificationUrl);
                                     }
                                     $notificationUnread = empty($notification['read_at']);
                                     $notificationTimestamp = strtotime((string) ($notification['created_at'] ?? ''));
@@ -3216,7 +3216,7 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
                                 <span>Notifications</span>
                             </a>
                         <?php endif; ?>
-                        <form action="logout.php" method="post" class="logout-form profile-menu-form">
+                        <form action="logout" method="post" class="logout-form profile-menu-form">
                             <button type="submit" class="profile-menu-logout" role="menuitem">
                                 <span class="profile-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg></span>
                                 <span>Log Out</span>
@@ -3406,7 +3406,7 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
                 return;
             }
             readRequestSent = true;
-            fetch(menuButton.dataset.markReadUrl || 'mark_patient_notifications.php', {
+            fetch(menuButton.dataset.markReadUrl || 'mark_patient_notifications', {
                 method: 'POST',
                 headers: {
                     'X-Requested-With': 'XMLHttpRequest',

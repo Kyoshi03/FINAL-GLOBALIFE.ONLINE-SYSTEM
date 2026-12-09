@@ -3,7 +3,7 @@ require_once __DIR__ . '/includes/session.php';
 checkRole('patient');
 
 $highlight = (int) ($_GET['highlight'] ?? 0);
-$target = 'patients_view_appointments.php';
+$target = 'patients_view_appointments';
 if ($highlight > 0) {
     $target .= '?highlight=' . $highlight;
 }

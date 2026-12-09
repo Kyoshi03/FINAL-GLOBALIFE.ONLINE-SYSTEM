@@ -197,7 +197,7 @@ $rescheduleMinTime = $rescheduleNow->modify('+1 minute')->format('H:i');
             </div>
             <button type="button" class="modal-close" data-close-reschedule aria-label="Close">&times;</button>
         </div>
-        <form method="post" action="reschedule_appointment.php" id="appointmentRescheduleForm">
+        <form method="post" action="reschedule_appointment" id="appointmentRescheduleForm">
             <?php echo clinic_csrf_field(); ?>
             <input type="hidden" name="appointment_id" id="appointmentRescheduleId" value="">
             <input type="hidden" name="return_url" value="<?php echo htmlspecialchars((string) $appointmentPage, ENT_QUOTES, 'UTF-8'); ?>">
@@ -647,7 +647,7 @@ unset($_SESSION['reschedule_error']);
         setAvailabilityNote('Checking the doctor\'s available dates...', 'loading');
         if (availabilityRequest) availabilityRequest.abort();
         availabilityRequest = new AbortController();
-        fetch('reschedule_availability.php?appointment_id=' + encodeURIComponent(appointmentId), {
+        fetch('reschedule_availability?appointment_id=' + encodeURIComponent(appointmentId), {
             credentials: 'same-origin',
             headers: { 'Accept': 'application/json' },
             signal: availabilityRequest.signal

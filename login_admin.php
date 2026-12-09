@@ -18,7 +18,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (login($username, $password)) {
             $user = getCurrentUser();
             if ($user['role'] === 'admin') {
-                header('Location: admin.php');
+                header('Location: admin');
                 exit();
             } else {
                 logout();
@@ -449,7 +449,7 @@ $additionalStyles = '
                 </div>
             <?php endif; ?>
             
-            <form method="POST" action="login_admin.php">
+            <form method="POST" action="login_admin">
                 <div class="form-group">
                     <label for="username">Username</label>
                     <div class="input-wrapper">
@@ -484,7 +484,7 @@ $additionalStyles = '
             </form>
             
             <div class="back-to-home">
-                <a href="index.php">
+                <a href="index">
                     <svg class="back-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
                     </svg>

@@ -16,7 +16,7 @@ unset($_SESSION['admin_lab_service_message'], $_SESSION['admin_lab_service_error
 
 function admin_lab_redirect(array $params = []): void {
     $query = $params ? '?' . http_build_query($params) : '';
-    header('Location: admin_lab_services.php' . $query);
+    header('Location: admin_lab_services' . $query);
     exit;
 }
 
@@ -350,7 +350,7 @@ include 'includes/header.php';
                 </select>
             </label>
             <button type="submit" class="btn">Apply</button>
-            <?php if ($q !== '' || $cat !== '' || $type !== '' || $status !== ''): ?><a class="btn secondary" href="admin_lab_services.php">Clear</a><?php endif; ?>
+            <?php if ($q !== '' || $cat !== '' || $type !== '' || $status !== ''): ?><a class="btn secondary" href="admin_lab_services">Clear</a><?php endif; ?>
         </form>
     </section>
 

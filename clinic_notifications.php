@@ -4,7 +4,7 @@ require_once 'config/database.php';
 require_once __DIR__ . '/includes/clinic_notifications.php';
 
 if (!isLoggedIn()) {
-    header('Location: index.php');
+    header('Location: index');
     exit;
 }
 
@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['clinic_action'] ?? '') ===
     mark_clinic_notifications_read($conn, $role, (int) ($currentUser['id'] ?? 0));
     $_SESSION['success'] = 'Notifications marked as read.';
     $conn->close();
-    header('Location: clinic_notifications.php');
+    header('Location: clinic_notifications');
     exit;
 }
 
@@ -296,10 +296,10 @@ include 'includes/header.php';
                 $isUnread = empty($notification['read_at']);
                 $time = strtotime((string) ($notification['created_at'] ?? ''));
                 $timeLabel = $time ? date('M d, Y g:i A', $time) : '';
-                $url = trim((string) ($notification['target_url'] ?? 'doctor_view_appointments.php'));
-                $url = $url !== '' ? $url : 'doctor_view_appointments.php';
-                if (strpos($url, 'view_appointments.php') === 0) {
-                    $url = 'doctor_view_appointments.php' . substr($url, strlen('view_appointments.php'));
+                $url = trim((string) ($notification['target_url'] ?? 'doctor_view_appointments'));
+                $url = $url !== '' ? $url : 'doctor_view_appointments';
+                if (!preg_match('/^(?:https?:)?\/\//i', $url)) {
+                    $url = preg_replace('/\.php(?=[?#]|$)/i', '', $url);
                 }
                 ?>
                 <article class="clinic-card <?php echo htmlspecialchars($meta['class']); ?> <?php echo $isUnread ? 'unread' : ''; ?>">
@@ -325,16 +325,16 @@ include 'includes/header.php';
                     ?>
                     <div class="clinic-card-actions">
                         <?php if ($canDoctorRespond): ?>
-                            <form method="post" action="update_appointment_status.php">
+                            <form method="post" action="update_appointment_status">
                                 <input type="hidden" name="appointment_id" value="<?php echo (int) ($notification['related_appointment_id'] ?? 0); ?>">
                                 <input type="hidden" name="status" value="confirmed">
-                                <input type="hidden" name="return_url" value="clinic_notifications.php">
+                                <input type="hidden" name="return_url" value="clinic_notifications">
                                 <button class="clinic-card-action confirm" type="submit" data-confirm-message="Confirm this consultation request?">Confirm</button>
                             </form>
-                            <form method="post" action="update_appointment_status.php">
+                            <form method="post" action="update_appointment_status">
                                 <input type="hidden" name="appointment_id" value="<?php echo (int) ($notification['related_appointment_id'] ?? 0); ?>">
                                 <input type="hidden" name="status" value="cancelled">
-                                <input type="hidden" name="return_url" value="clinic_notifications.php">
+                                <input type="hidden" name="return_url" value="clinic_notifications">
                                 <button class="clinic-card-action decline" type="submit" data-confirm-message="Decline this consultation request?">Decline</button>
                             </form>
                         <?php endif; ?>

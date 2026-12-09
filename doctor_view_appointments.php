@@ -12,10 +12,10 @@ $currentUser = getCurrentUser();
 $userRole = $currentUser['role'];
 $isClinicalAppointmentsView = $userRole === 'doctor';
 $appointmentPage = [
-    'admin' => 'admin_view_appointments.php',
-    'doctor' => 'doctor_view_appointments.php',
-    'patient' => 'patients_view_appointments.php',
-][$userRole] ?? 'admin_view_appointments.php';
+    'admin' => 'admin_view_appointments',
+    'doctor' => 'doctor_view_appointments',
+    'patient' => 'patients_view_appointments',
+][$userRole] ?? 'admin_view_appointments';
 
 // Determine page title based on user role
 $pageTitle = "Appointments | Globalife Medical Laboratory & Polyclinic";
@@ -120,7 +120,7 @@ if ($userRole === 'patient') {
                             ORDER BY a.appointment_date DESC, a.appointment_time DESC");
     $stmt->bind_param('i', $currentUser['id']);
 } else {
-    header('Location: index.php');
+    header('Location: index');
     exit();
 }
 
@@ -1511,7 +1511,7 @@ include __DIR__ . '/includes/header.php';
                 <h3>No Appointments Found</h3>
                 <p><?php echo $isClinicalAppointmentsView ? 'No doctor consultation appointments are assigned to you.' : ($userRole === 'patient' ? 'You don\'t have any appointments yet.' : 'There are no appointments in the system.'); ?></p>
                 <?php if ($userRole === 'patient'): ?>
-                    <a href="book_appointment.php?start=1" class="add-appointment-btn" style="margin-top: 20px;">Book Your First Appointment</a>
+                    <a href="book_appointment?start=1" class="add-appointment-btn" style="margin-top: 20px;">Book Your First Appointment</a>
                 <?php endif; ?>
             </div>
         <?php else: ?>
@@ -1548,8 +1548,8 @@ include __DIR__ . '/includes/header.php';
                         $formattedTime = $appTime->format('g:i A');
                         $patientDisplay = mergeAppointmentPatientProfile($appointment, $patientsById);
                         $patientProfileHref = $staffProfileLinkTarget === 'doctor'
-                            ? 'doctor_patient.php?id=' . (int) ($appointment['patient_id'] ?? 0)
-                            : 'admin_accounts.php';
+                            ? 'doctor_patient?id=' . (int) ($appointment['patient_id'] ?? 0)
+                            : 'admin_accounts';
                         $notesFull = trim((string) ($appointment['notes'] ?? ''));
                         $servicesText = appointment_detail_services_text($appointment);
                         $totalAmount = isset($appointment['total_display_price']) && $appointment['total_display_price'] !== null
@@ -1698,7 +1698,7 @@ include __DIR__ . '/includes/header.php';
                                     <button type="button" class="btn btn-details" data-open-details>Details</button>
                                     <?php if (!empty($appointment['reschedule_request_id']) && $isClinicalAppointmentsView && ($appointment['booking_type'] ?? '') === 'consultation'): ?>
                                         <small class="reschedule-review-note"><strong>Pending reschedule approval</strong></small>
-                                        <form method="POST" action="process_reschedule_request.php">
+                                        <form method="POST" action="process_reschedule_request">
                                             <input type="hidden" name="request_id" value="<?php echo (int) $appointment['reschedule_request_id']; ?>">
                                             <input type="hidden" name="action" value="approve">
                                             <input type="hidden" name="return_url" value="<?php echo htmlspecialchars($appointmentPage, ENT_QUOTES, 'UTF-8'); ?>">
@@ -1708,20 +1708,20 @@ include __DIR__ . '/includes/header.php';
                                     <?php endif; ?>
                                     <?php if (($userRole === 'admin' && ($appointment['booking_type'] ?? '') !== 'consultation') || ($isClinicalAppointmentsView && ($appointment['booking_type'] ?? '') === 'consultation' && in_array($appointment['status'], ['pending', 'confirmed'], true))): ?>
                                         <?php if ($appointment['status'] === 'pending'): ?>
-                                            <form method="POST" action="update_appointment_status.php" class="confirm-action" style="display:inline;">
+                                            <form method="POST" action="update_appointment_status" class="confirm-action" style="display:inline;">
                                                 <input type="hidden" name="appointment_id" value="<?php echo $appointment['id']; ?>">
                                                 <input type="hidden" name="status" value="confirmed">
                                                 <input type="hidden" name="return_url" value="<?php echo htmlspecialchars($appointmentPage, ENT_QUOTES, 'UTF-8'); ?>">
                                                 <button type="submit" class="btn btn-confirm" data-confirm-message="Are you sure you want to confirm this appointment?">Confirm</button>
                                             </form>
-                                            <form method="POST" action="update_appointment_status.php" class="decline-action" style="display:inline;">
+                                            <form method="POST" action="update_appointment_status" class="decline-action" style="display:inline;">
                                                 <input type="hidden" name="appointment_id" value="<?php echo $appointment['id']; ?>">
                                                 <input type="hidden" name="status" value="cancelled">
                                                 <input type="hidden" name="return_url" value="<?php echo htmlspecialchars($appointmentPage, ENT_QUOTES, 'UTF-8'); ?>">
                                                 <button type="submit" class="btn btn-cancel" data-confirm-message="Are you sure you want to cancel this appointment?">Cancel</button>
                                             </form>
                                         <?php elseif ((($userRole === 'admin' && ($appointment['booking_type'] ?? '') !== 'consultation') || ($isClinicalAppointmentsView && ($appointment['booking_type'] ?? '') === 'consultation')) && $appointment['status'] === 'confirmed'): ?>
-                                            <form method="POST" action="update_appointment_status.php" style="display:inline;">
+                                            <form method="POST" action="update_appointment_status" style="display:inline;">
                                                 <input type="hidden" name="appointment_id" value="<?php echo $appointment['id']; ?>">
                                                 <input type="hidden" name="status" value="completed">
                                                 <input type="hidden" name="return_url" value="<?php echo htmlspecialchars($appointmentPage, ENT_QUOTES, 'UTF-8'); ?>">
@@ -1730,7 +1730,7 @@ include __DIR__ . '/includes/header.php';
                                         <?php endif; ?>
                                     <?php endif; ?>
                                     <?php if ($userRole === 'patient' && $appointment['status'] === 'pending'): ?>
-                                        <form method="POST" action="update_appointment_status.php" style="display:inline;">
+                                        <form method="POST" action="update_appointment_status" style="display:inline;">
                                             <input type="hidden" name="appointment_id" value="<?php echo $appointment['id']; ?>">
                                             <input type="hidden" name="status" value="cancelled">
                                             <input type="hidden" name="return_url" value="<?php echo htmlspecialchars($appointmentPage, ENT_QUOTES, 'UTF-8'); ?>">
@@ -1833,7 +1833,7 @@ include __DIR__ . '/includes/header.php';
             <div><h3 id="rescheduleRejectionTitle">Reject reschedule request</h3><p>Explain why the requested schedule cannot be approved.</p></div>
             <button type="button" class="modal-close" data-close-rejection-modal aria-label="Close">&times;</button>
         </div>
-        <form method="POST" action="process_reschedule_request.php" id="rescheduleRejectionForm">
+        <form method="POST" action="process_reschedule_request" id="rescheduleRejectionForm">
             <div class="appointment-modal-body">
                 <input type="hidden" name="request_id" id="rescheduleRejectionRequestId">
                 <input type="hidden" name="action" value="reject">
@@ -2048,7 +2048,7 @@ include __DIR__ . '/includes/header.php';
             params.set('date_from', dateFromInput.value);
             params.set('date_to', dateToInput.value);
         }
-        reportLink.href = 'doctor_view_appointments.php?' + params.toString();
+        reportLink.href = 'doctor_view_appointments?' + params.toString();
     }
     function showStatusSuccess(status, message) {
         closeModal(detailModal);
@@ -2476,7 +2476,7 @@ include __DIR__ . '/includes/header.php';
             confirmYes.disabled = true;
             confirmYes.textContent = 'Saving...';
             try {
-                var response = await fetch(form.action || 'update_appointment_status.php', {
+                var response = await fetch(form.action || 'update_appointment_status', {
                     method: 'POST',
                     body: new FormData(form),
                     headers: {

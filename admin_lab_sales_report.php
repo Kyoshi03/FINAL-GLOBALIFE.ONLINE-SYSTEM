@@ -882,9 +882,9 @@ $exportParams = [
     'from_date' => $displayFrom,
     'to_date' => $displayTo,
 ];
-$exportPdfPrintHref = 'admin_lab_sales_report.php?' . http_build_query($exportParams + ['format' => 'pdf', 'delivery' => 'inline']);
-$exportPdfDownloadHref = 'admin_lab_sales_report.php?' . http_build_query($exportParams + ['format' => 'pdf', 'delivery' => 'attachment']);
-$exportExcelHref = 'admin_lab_sales_report.php?' . http_build_query($exportParams + ['format' => 'xlsx']);
+$exportPdfPrintHref = 'admin_lab_sales_report?' . http_build_query($exportParams + ['format' => 'pdf', 'delivery' => 'inline']);
+$exportPdfDownloadHref = 'admin_lab_sales_report?' . http_build_query($exportParams + ['format' => 'pdf', 'delivery' => 'attachment']);
+$exportExcelHref = 'admin_lab_sales_report?' . http_build_query($exportParams + ['format' => 'xlsx']);
 $exportPdfFilename = sales_report_export_filename('pdf', $displayFrom, $displayTo);
 $exportExcelFilename = sales_report_export_filename('xlsx', $displayFrom, $displayTo);
 if (strtolower((string) ($_GET['format'] ?? '')) === 'pdf') {

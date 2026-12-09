@@ -13,7 +13,7 @@ if (isset($_GET['reset']) && $_GET['reset'] === '1') {
     $query['reset'] = '1';
 }
 
-$target = 'index.php';
+$target = '/';
 if ($query) {
     $target .= '?' . http_build_query($query);
 }

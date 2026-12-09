@@ -8,7 +8,7 @@ function init_admin_notifications(mysqli $conn): void {
         message VARCHAR(500) NOT NULL,
         related_user_id INT NULL,
         related_appointment_id INT NULL,
-        target_url VARCHAR(255) DEFAULT 'admin.php?notifications=1',
+        target_url VARCHAR(255) DEFAULT 'admin?notifications=1',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         read_at DATETIME NULL,
         FOREIGN KEY (related_user_id) REFERENCES users(id) ON DELETE SET NULL,
@@ -28,7 +28,7 @@ function init_admin_notifications(mysqli $conn): void {
         $conn->query("ALTER TABLE admin_notifications ADD COLUMN related_appointment_id INT NULL AFTER related_user_id");
     }
     if (!isset($columns['target_url'])) {
-        $conn->query("ALTER TABLE admin_notifications ADD COLUMN target_url VARCHAR(255) DEFAULT 'admin.php?notifications=1' AFTER related_appointment_id");
+        $conn->query("ALTER TABLE admin_notifications ADD COLUMN target_url VARCHAR(255) DEFAULT 'admin?notifications=1' AFTER related_appointment_id");
     }
 }
 
@@ -39,7 +39,7 @@ function create_admin_notification(
     string $message,
     ?int $relatedUserId = null,
     ?int $relatedAppointmentId = null,
-    string $targetUrl = 'admin.php?notifications=1'
+    string $targetUrl = 'admin?notifications=1'
 ): bool {
     init_admin_notifications($conn);
     $relatedUserId = $relatedUserId !== null && $relatedUserId > 0 ? $relatedUserId : null;
@@ -106,7 +106,7 @@ function create_admin_appointment_notification(mysqli $conn, int $appointmentId,
     $doctor = trim((string) ($details['doctor_name'] ?? 'Clinic staff'));
     $services = trim((string) ($details['services'] ?? 'Clinic appointment'));
     $schedule = admin_notification_schedule_label((string) $details['appointment_date'], (string) $details['appointment_time']);
-    $targetUrl = 'admin_view_appointments.php?highlight=' . $appointmentId;
+    $targetUrl = 'admin_view_appointments?highlight=' . $appointmentId;
 
     $map = [
         'booked' => [

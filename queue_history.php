@@ -195,7 +195,7 @@ function queue_history_url(array $overrides = []): string {
         'page' => $_GET['page'] ?? 1,
     ], $overrides);
     $params = array_filter($params, static fn($value) => trim((string) $value) !== '');
-    return 'queue_history.php?' . http_build_query($params);
+    return 'queue_history?' . http_build_query($params);
 }
 
 function queue_history_pdf_stream(array $rows, string $filterLabel, string $periodLabel, string $dateRangeLabel, int $totalRows, string $generatedLabel, int $pageNumber, int $pageTotal, bool $hasLogo = false, string $clinicName = 'Globalife Medical Laboratory & Polyclinic', string $clinicLocation = ''): string {
@@ -499,10 +499,10 @@ include 'includes/header.php';
             <div>
                 <h1>Queue History</h1>
             </div>
-            <a href="admin_queue.php">Back to Queuing</a>
+            <a href="admin_queue">Back to Queuing</a>
         </div>
 
-        <form class="history-filters" id="queueHistoryFilters" method="get" action="queue_history.php">
+        <form class="history-filters" id="queueHistoryFilters" method="get" action="queue_history">
             <input type="hidden" name="filter_applied" value="1">
             <div class="history-filter-group">
                 <label for="queueHistoryDateRange">Date Filter</label>
@@ -531,7 +531,7 @@ include 'includes/header.php';
             </div>
             <div class="history-filter-actions">
                 <button class="history-filter-btn" type="submit">Apply Filter</button>
-                <a class="history-reset-btn" href="queue_history.php">Reset</a>
+                <a class="history-reset-btn" href="queue_history">Reset</a>
                 <a class="history-generate-btn" href="<?php echo htmlspecialchars(queue_history_url(['generate_report' => '1', 'page' => 1])); ?>">Generate Report</a>
             </div>
             <div class="history-custom-range" id="queueHistoryCustomRange"<?php echo $dateRange === 'custom' ? '' : ' hidden'; ?>>
