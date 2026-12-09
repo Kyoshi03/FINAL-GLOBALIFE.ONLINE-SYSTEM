@@ -118,6 +118,43 @@ function clinic_mail_header_value(string $value): string {
     return str_replace(["\r", "\n"], '', trim($value));
 }
 
+function clinic_smtp_authenticate($socket, array $config): bool {
+    $plainPayload = base64_encode("\0" . (string) $config['username'] . "\0" . (string) $config['password']);
+    $plain = clinic_smtp_command($socket, 'AUTH PLAIN ' . $plainPayload, [235, 334]);
+    if ($plain['ok']) {
+        return true;
+    }
+    if (($plain['response'] ?? '') !== '' && (int) substr((string) $plain['response'], 0, 3) === 334) {
+        $plainResult = clinic_smtp_command($socket, $plainPayload, [235]);
+        if ($plainResult['ok']) {
+            return true;
+        }
+    }
+
+    $auth = clinic_smtp_command($socket, 'AUTH LOGIN', [334]);
+    $user = $auth['ok']
+        ? clinic_smtp_command($socket, base64_encode((string) $config['username']), [334])
+        : ['ok' => false];
+    $pass = $user['ok']
+        ? clinic_smtp_command($socket, base64_encode((string) $config['password']), [235])
+        : ['ok' => false];
+
+    return $pass['ok'];
+}
+
+function clinic_native_send_email(string $toEmail, string $toName, string $subject, string $htmlBody, array $config): bool {
+    $safeFromName = clinic_mail_header_value((string) $config['from_name']);
+    $safeToName = clinic_mail_header_value($toName);
+    $headers = [
+        'From: ' . $safeFromName . ' <' . $config['from_email'] . '>',
+        'Reply-To: ' . $config['from_email'],
+        'MIME-Version: 1.0',
+        'Content-Type: text/html; charset=UTF-8',
+    ];
+    $recipient = ($safeToName !== '' ? $safeToName . ' ' : '') . '<' . $toEmail . '>';
+    return function_exists('mail') && @mail($recipient, clinic_mail_header_value($subject), $htmlBody, implode("\r\n", $headers));
+}
+
 function clinic_smtp_auth_check(): array {
     if (!clinic_mail_ready()) {
         return ['ok' => false, 'error' => 'SMTP settings are incomplete.'];
@@ -168,18 +205,12 @@ function clinic_smtp_auth_check(): array {
         }
     }
 
-    $auth = clinic_smtp_command($socket, 'AUTH LOGIN', [334]);
-    $user = $auth['ok']
-        ? clinic_smtp_command($socket, base64_encode((string) $config['username']), [334])
-        : ['ok' => false];
-    $pass = $user['ok']
-        ? clinic_smtp_command($socket, base64_encode((string) $config['password']), [235])
-        : ['ok' => false];
+    $authenticated = clinic_smtp_authenticate($socket, $config);
 
     @clinic_smtp_command($socket, 'QUIT', [221]);
     fclose($socket);
 
-    return $pass['ok']
+    return $authenticated
         ? ['ok' => true]
         : ['ok' => false, 'error' => 'SMTP login failed. Check the mailbox email and mailbox password.'];
 }
@@ -240,10 +271,16 @@ function clinic_send_email(string $toEmail, string $toName, string $subject, str
         }
     }
 
+    if (!clinic_smtp_authenticate($socket, $config)) {
+        @clinic_smtp_command($socket, 'QUIT', [221]);
+        fclose($socket);
+        if (clinic_native_send_email($toEmail, $toName, $subject, $htmlBody, $config)) {
+            return ['ok' => true];
+        }
+        return ['ok' => false, 'error' => 'SMTP mailbox authentication failed. Check the Hostinger mailbox email and mailbox password.'];
+    }
+
     $commands = [
-        ['AUTH LOGIN', [334]],
-        [base64_encode((string) $config['username']), [334]],
-        [base64_encode((string) $config['password']), [235]],
         ['MAIL FROM:<' . $config['from_email'] . '>', [250]],
         ['RCPT TO:<' . $toEmail . '>', [250, 251]],
         ['DATA', [354]],
@@ -254,9 +291,6 @@ function clinic_send_email(string $toEmail, string $toName, string $subject, str
         if (!$result['ok']) {
             @clinic_smtp_command($socket, 'QUIT', [221]);
             fclose($socket);
-            if ($commandIndex < 3) {
-                return ['ok' => false, 'error' => 'SMTP mailbox authentication failed. Check the Hostinger mailbox email and mailbox password.'];
-            }
             return ['ok' => false, 'error' => 'The email server rejected the message.'];
         }
     }
