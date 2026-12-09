@@ -34,6 +34,7 @@
 .reschedule-head p { margin:8px 0 0; color:#60758a; font-size:.9rem; }
 .reschedule-body { padding:16px 18px 4px; }
 .reschedule-field { display:grid; gap:7px; margin-bottom:16px; }
+.reschedule-time-field[hidden] { display:none !important; }
 .reschedule-field label { color:#315c70; font-weight:800; font-size:.9rem; }
 .reschedule-field input, .reschedule-field select { width:100%; box-sizing:border-box; min-height:46px; padding:10px 12px; border:1px solid #cfe3f2; border-radius:10px; color:#10233f; background:#fff; font:inherit; }
 .reschedule-field input:focus, .reschedule-field select:focus { outline:none; border-color:#0f7cc2; box-shadow:0 0 0 4px rgba(15,124,194,.1); }
@@ -257,7 +258,7 @@ $rescheduleMinTime = $rescheduleNow->modify('+1 minute')->format('H:i');
                     <input type="date" name="appointment_date" id="appointmentRescheduleDate"
                         min="<?php echo htmlspecialchars($rescheduleToday, ENT_QUOTES, 'UTF-8'); ?>" required>
                 </div>
-                <div class="reschedule-field reschedule-time-field">
+                <div class="reschedule-field reschedule-time-field" id="appointmentRescheduleTimeField">
                     <label for="appointmentRescheduleTime">New time</label>
                     <input type="time" name="appointment_time" id="appointmentRescheduleTime" required>
                     <select id="appointmentRescheduleTimeChoices" aria-label="Available appointment times" hidden></select>
@@ -316,6 +317,7 @@ unset($_SESSION['reschedule_error']);
     var dateField = document.getElementById('appointmentRescheduleDateField');
     var dateChoicesField = document.getElementById('appointmentRescheduleDateChoicesField');
     var dateChoices = document.getElementById('appointmentRescheduleDateChoices');
+    var timeField = document.getElementById('appointmentRescheduleTimeField');
     var timeInput = document.getElementById('appointmentRescheduleTime');
     var timeChoices = document.getElementById('appointmentRescheduleTimeChoices');
     var availabilityNote = document.getElementById('appointmentRescheduleAvailability');
@@ -350,6 +352,7 @@ unset($_SESSION['reschedule_error']);
     var availabilityRequest = null;
     var calendarMonth = null;
     var activeReasonSelect = null;
+    var patientDateOnlyMode = false;
 
     function syncReasonDetails() {
         var showDetails = reasonInput && reasonInput.value === 'Other reason';
@@ -604,8 +607,10 @@ unset($_SESSION['reschedule_error']);
             if (available) {
                 dateButton.addEventListener('click', function () {
                     dateInput.value = this.getAttribute('data-date') || '';
-                    var selectedTime = timeChoices && timeChoices.value ? timeChoices.value : timeInput.value;
-                    setTimeChoices(dateInput.value, timeIsInDoctorSchedule(dateInput.value, selectedTime) ? selectedTime : '');
+                    if (!patientDateOnlyMode) {
+                        var selectedTime = timeChoices && timeChoices.value ? timeChoices.value : timeInput.value;
+                        setTimeChoices(dateInput.value, timeIsInDoctorSchedule(dateInput.value, selectedTime) ? selectedTime : '');
+                    }
                     setSubmitEnabled(updateAvailabilityForSelection());
                     renderCalendar();
                 });
@@ -713,8 +718,13 @@ unset($_SESSION['reschedule_error']);
             dateInput.value = selectedDate;
             calendarMonth = parseDateValue(selectedDate || data.date_min || today);
             if (calendarMonth) calendarMonth = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
-            var selectedTime = timeIsInDoctorSchedule(selectedDate, preferredTime) ? preferredTime : firstAvailableTime(selectedDate);
-            setTimeChoices(selectedDate, selectedTime);
+            if (patientDateOnlyMode) {
+                showManualTimeInput();
+                timeInput.value = preferredTime || '';
+            } else {
+                var selectedTime = timeIsInDoctorSchedule(selectedDate, preferredTime) ? preferredTime : firstAvailableTime(selectedDate);
+                setTimeChoices(selectedDate, selectedTime);
+            }
             if (!selectedDate) {
                 setAvailabilityNote('There are no available future dates for this doctor.', 'error');
                 setSubmitEnabled(false);
@@ -753,6 +763,9 @@ unset($_SESSION['reschedule_error']);
         if (adminReasonSelect) adminReasonSelect.value = '';
         if (doctorReasonSelect) doctorReasonSelect.value = '';
         if (reasonDetailsInput) reasonDetailsInput.value = '';
+        patientDateOnlyMode = false;
+        if (timeField) timeField.hidden = false;
+        if (selectedTimeLabel) selectedTimeLabel.hidden = false;
         syncReasonDetails();
     }
     function openReschedule(button, event) {
@@ -774,6 +787,9 @@ unset($_SESSION['reschedule_error']);
         timeInput.setCustomValidity('');
         var current = button.getAttribute('data-reschedule-label') || 'Current appointment schedule';
         var editMode = button.getAttribute('data-reschedule-mode') || 'confirmed';
+        patientDateOnlyMode = editMode !== 'admin' && editMode !== 'doctor';
+        if (timeField) timeField.hidden = patientDateOnlyMode;
+        if (selectedTimeLabel) selectedTimeLabel.hidden = patientDateOnlyMode;
         var reasonMode = editMode === 'admin' ? 'admin' : (editMode === 'doctor' ? 'doctor' : (editMode === 'pending' ? 'pending' : 'patient'));
         if (title) title.textContent = 'Reschedule appointment';
         syncReasonFields(reasonMode);
@@ -810,8 +826,10 @@ unset($_SESSION['reschedule_error']);
     });
     dateInput.addEventListener('change', function () {
         if (availability && availability.booking_type === 'consultation') {
-            var selectedTime = timeChoices && timeChoices.value ? timeChoices.value : timeInput.value;
-            setTimeChoices(dateInput.value, timeIsInDoctorSchedule(dateInput.value, selectedTime) ? selectedTime : '');
+            if (!patientDateOnlyMode) {
+                var selectedTime = timeChoices && timeChoices.value ? timeChoices.value : timeInput.value;
+                setTimeChoices(dateInput.value, timeIsInDoctorSchedule(dateInput.value, selectedTime) ? selectedTime : '');
+            }
             setSubmitEnabled(updateAvailabilityForSelection());
         } else {
             updateTimeMinimum();
@@ -819,8 +837,10 @@ unset($_SESSION['reschedule_error']);
     });
     if (dateChoices) dateChoices.addEventListener('change', function () {
         dateInput.value = dateChoices.value;
-        var selectedTime = timeChoices && timeChoices.value ? timeChoices.value : timeInput.value;
-        setTimeChoices(dateInput.value, timeIsInDoctorSchedule(dateInput.value, selectedTime) ? selectedTime : '');
+        if (!patientDateOnlyMode) {
+            var selectedTime = timeChoices && timeChoices.value ? timeChoices.value : timeInput.value;
+            setTimeChoices(dateInput.value, timeIsInDoctorSchedule(dateInput.value, selectedTime) ? selectedTime : '');
+        }
         setSubmitEnabled(updateAvailabilityForSelection());
     });
     if (prevMonthButton) prevMonthButton.addEventListener('click', function () {

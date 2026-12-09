@@ -361,6 +361,10 @@ $isPendingScheduleChange = appointment_reschedule_is_pending_editable($appointme
 if (!$isConfirmedReschedule && !$isPendingScheduleChange) {
     reschedule_finish($conn, $returnUrl, false, 'Only upcoming Pending or Confirmed appointments that have not started can be changed.');
 }
+if ($userRole === 'patient') {
+    // Patients choose a new date only; keep the appointment's existing time.
+    $requestedTime = (string) ($appointment['appointment_time'] ?? '');
+}
 if ($isPendingScheduleChange) {
     $rescheduleReason = '';
     $rescheduleDetails = '';
@@ -412,6 +416,9 @@ try {
     $lockedIsPendingScheduleChange = $lockedAppointment && appointment_reschedule_is_pending_editable($lockedAppointment);
     if (!$lockedAppointment || (int) $lockedAppointment['patient_id'] !== $patientId || (!$lockedIsConfirmedReschedule && !$lockedIsPendingScheduleChange)) {
         throw new RuntimeException('The appointment is no longer eligible for rescheduling. Please refresh the page.');
+    }
+    if ($userRole === 'patient') {
+        $normalizedTime = appointment_reschedule_normalize_time((string) ($lockedAppointment['appointment_time'] ?? ''));
     }
 
     $pending = $conn->prepare("SELECT id FROM appointment_reschedule_requests WHERE appointment_id = ? AND status = 'pending' LIMIT 1 FOR UPDATE");
