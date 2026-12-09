@@ -5905,7 +5905,6 @@ include 'includes/header.php';
                     </h2>
                     <p>New doctor consultation requests that need your confirmation.</p>
                 </div>
-                <a class="doctor-request-view-all" href="doctor_view_appointments">View all <span aria-hidden="true">&rarr;</span></a>
             </div>
 
             <?php if (empty($pendingRequests)): ?>
@@ -6046,7 +6045,6 @@ include 'includes/header.php';
                         <p>Your confirmed consultation appointments for today.</p>
                     </div>
                 </div>
-                <a href="doctor_view_appointments">View full schedule <span aria-hidden="true">&rarr;</span></a>
             </div>
 
             <?php if (empty($todaysConsultations)): ?>
