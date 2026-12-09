@@ -79,7 +79,7 @@ function pw_reset_issue_code(string $contact, string $channel = 'email'): array 
             $conn->close();
             return ['ok' => false, 'error' => 'Please enter a valid email address.'];
         }
-        $stmt = $conn->prepare("SELECT id, email, phone, first_name, middle_name, last_name, suffix FROM users WHERE LOWER(email) = ? LIMIT 1");
+        $stmt = $conn->prepare("SELECT id, email, email_verified_at, phone, phone_verified_at, first_name, middle_name, last_name, suffix FROM users WHERE LOWER(email) = ? LIMIT 1");
         $stmt->bind_param('s', $email);
     } else {
         $phone = clinic_sms_normalize_phone($contact) ?? '';
@@ -89,7 +89,7 @@ function pw_reset_issue_code(string $contact, string $channel = 'email'): array 
         }
         [$phoneOne, $phoneTwo, $phoneThree] = pw_reset_phone_candidates($phone);
         $phoneExpression = "REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(COALESCE(phone, ''), ' ', ''), '-', ''), '(', ''), ')', ''), '+', '')";
-        $stmt = $conn->prepare("SELECT id, email, phone, first_name, middle_name, last_name, suffix FROM users WHERE {$phoneExpression} IN (?, ?, ?) LIMIT 1");
+        $stmt = $conn->prepare("SELECT id, email, email_verified_at, phone, phone_verified_at, first_name, middle_name, last_name, suffix FROM users WHERE {$phoneExpression} IN (?, ?, ?) LIMIT 1");
         $stmt->bind_param('sss', $phoneOne, $phoneTwo, $phoneThree);
     }
     $stmt->execute();
@@ -101,6 +101,19 @@ function pw_reset_issue_code(string $contact, string $channel = 'email'): array 
         return ['ok' => false, 'error' => $channel === 'sms'
             ? 'No account was found with that mobile number.'
             : 'No account was found with that email address.'];
+    }
+
+    $registeredEmail = strtolower(trim((string) ($user['email'] ?? '')));
+    $registeredPhone = trim((string) ($user['phone'] ?? ''));
+    $emailVerified = trim((string) ($user['email_verified_at'] ?? '')) !== '';
+    $phoneVerified = trim((string) ($user['phone_verified_at'] ?? '')) !== '';
+    if ($channel === 'email' && (!$emailVerified || $registeredEmail === '')) {
+        $conn->close();
+        return ['ok' => false, 'error' => 'This email address is not verified. Use your verified mobile number instead.'];
+    }
+    if ($channel === 'sms' && (!$phoneVerified || $registeredPhone === '')) {
+        $conn->close();
+        return ['ok' => false, 'error' => 'This mobile number is not verified. Use your verified email address instead.'];
     }
 
     $userId = (int) $user['id'];
@@ -141,6 +154,7 @@ function pw_reset_issue_code(string $contact, string $channel = 'email'): array 
     }
     $insert->bind_param('iss', $userId, $contactKey, $hash);
     $ok = $insert->execute();
+    $resetCodeId = (int) $insert->insert_id;
     $insert->close();
     $conn->close();
 
@@ -150,12 +164,21 @@ function pw_reset_issue_code(string $contact, string $channel = 'email'): array 
 
     $sent = $channel === 'sms'
         ? clinic_send_sms_code($registeredPhone, $code, 'password_reset')
-        : clinic_send_otp_email(
-            $registeredEmail,
-            clinic_name_display_from_row($user, ''),
-            $code,
-            'password_reset'
-        );
+        : ($phoneVerified
+            ? clinic_send_verification_code_with_fallback(
+                'email',
+                $registeredEmail,
+                $registeredPhone,
+                clinic_name_display_from_row($user, ''),
+                $code,
+                'password_reset'
+            )
+            : clinic_send_otp_email(
+                $registeredEmail,
+                clinic_name_display_from_row($user, ''),
+                $code,
+                'password_reset'
+            ));
     if (!$sent['ok']) {
         $conn = getDBConnection();
         $invalidate = $conn->prepare('UPDATE password_reset_codes SET used_at = NOW() WHERE user_id = ? AND used_at IS NULL');
@@ -167,10 +190,23 @@ function pw_reset_issue_code(string $contact, string $channel = 'email'): array 
         return ['ok' => false, 'error' => $sent['error']];
     }
 
+    $actualChannel = ($sent['channel'] ?? $channel) === 'sms' ? 'sms' : 'email';
+    $actualContactKey = $actualChannel === 'sms'
+        ? (clinic_sms_normalize_phone($registeredPhone) ?? $phone)
+        : $registeredEmail;
+    if ($actualContactKey !== $contactKey && $resetCodeId > 0) {
+        $conn = getDBConnection();
+        $updateContact = $conn->prepare('UPDATE password_reset_codes SET email = ? WHERE id = ? AND user_id = ?');
+        $updateContact->bind_param('sii', $actualContactKey, $resetCodeId, $userId);
+        $updateContact->execute();
+        $updateContact->close();
+        $conn->close();
+    }
+
     return [
         'ok' => true,
-        'channel' => $channel,
-        'contact_key' => $contactKey,
+        'channel' => $actualChannel,
+        'contact_key' => $actualContactKey,
         'email' => $registeredEmail,
         'phone' => $registeredPhone,
     ];
