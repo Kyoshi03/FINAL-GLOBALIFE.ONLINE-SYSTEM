@@ -15,8 +15,6 @@ if (!hash_equals($token, (string) ($_GET['token'] ?? ''))) {
 
 $mode = (string) ($_GET['mode'] ?? 'dry-run');
 $marker = 'TEST_TODAY_VUNELYN_20261209';
-$patientUsername = 'today_demo_patient_vulenyn';
-$patientEmail = 'today.demo.vulenyn@example.test';
 
 $conn = getDBConnection();
 $conn->set_charset('utf8mb4');
@@ -67,90 +65,99 @@ if ($mode !== 'execute' || $existing || !$doctor) {
 
 $conn->begin_transaction();
 try {
-    $patientId = 0;
-    $patientStmt = $conn->prepare('SELECT id FROM users WHERE username = ? LIMIT 1');
-    $patientStmt->bind_param('s', $patientUsername);
-    $patientStmt->execute();
-    $patientRow = $patientStmt->get_result()->fetch_assoc();
-    $patientStmt->close();
-
-    if ($patientRow) {
-        $patientId = (int) $patientRow['id'];
-    } else {
-        $password = password_hash('TemporaryDemoOnly-20261209!', PASSWORD_DEFAULT);
-        $firstName = 'Demo';
-        $lastName = 'Patient';
-        $role = 'patient';
-        $gender = 'Male';
-        $dateOfBirth = '2000-01-01';
-        $age = 26;
-        $patientInsert = $conn->prepare(
-            "INSERT INTO users
-                (username, password, first_name, last_name, role, email, gender, date_of_birth, age)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-        );
-        $patientInsert->bind_param(
-            'ssssssssi',
-            $patientUsername,
-            $password,
-            $firstName,
-            $lastName,
-            $role,
-            $patientEmail,
-            $gender,
-            $dateOfBirth,
-            $age
-        );
-        if (!$patientInsert->execute()) {
-            throw new RuntimeException($patientInsert->error);
-        }
-        $patientId = (int) $patientInsert->insert_id;
-        $patientInsert->close();
-    }
-
     $doctorId = (int) $doctor['id'];
-    $appointmentTime = '10:45:00';
-    $notes = 'Services: General Check-up | ' . $marker;
     $status = 'confirmed';
     $bookingType = 'consultation';
     $total = 0.00;
     $priceChannel = 'opd';
-    $appointmentInsert = $conn->prepare(
-        "INSERT INTO appointments
-            (patient_id, doctor_id, appointment_date, appointment_time, notes, status,
-             booking_type, total_display_price, price_channel)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
-    );
-    $appointmentInsert->bind_param(
-        'iisssssds',
-        $patientId,
-        $doctorId,
-        $today,
-        $appointmentTime,
-        $notes,
-        $status,
-        $bookingType,
-        $total,
-        $priceChannel
-    );
-    if (!$appointmentInsert->execute()) {
-        throw new RuntimeException($appointmentInsert->error);
+
+    $samples = [
+        ['Demo Patient 1', 'today_demo_patient_vulenyn_1', 'today.demo.vulenyn.1@example.test', '10:45:00'],
+        ['Demo Patient 2', 'today_demo_patient_vulenyn_2', 'today.demo.vulenyn.2@example.test', '11:30:00'],
+        ['Demo Patient 3', 'today_demo_patient_vulenyn_3', 'today.demo.vulenyn.3@example.test', '13:30:00'],
+    ];
+    $created = [];
+
+    foreach ($samples as [$patientName, $patientUsername, $patientEmail, $appointmentTime]) {
+        $patientId = 0;
+        $patientStmt = $conn->prepare('SELECT id FROM users WHERE username = ? LIMIT 1');
+        $patientStmt->bind_param('s', $patientUsername);
+        $patientStmt->execute();
+        $patientRow = $patientStmt->get_result()->fetch_assoc();
+        $patientStmt->close();
+
+        if ($patientRow) {
+            $patientId = (int) $patientRow['id'];
+        } else {
+            $password = password_hash('TemporaryDemoOnly-20261209!', PASSWORD_DEFAULT);
+            $nameParts = explode(' ', $patientName, 2);
+            $firstName = $nameParts[0];
+            $lastName = $nameParts[1] ?? 'Patient';
+            $role = 'patient';
+            $gender = 'Male';
+            $dateOfBirth = '2000-01-01';
+            $age = 26;
+            $patientInsert = $conn->prepare(
+                "INSERT INTO users
+                    (username, password, first_name, last_name, role, email, gender, date_of_birth, age)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            );
+            $patientInsert->bind_param(
+                'ssssssssi',
+                $patientUsername,
+                $password,
+                $firstName,
+                $lastName,
+                $role,
+                $patientEmail,
+                $gender,
+                $dateOfBirth,
+                $age
+            );
+            if (!$patientInsert->execute()) {
+                throw new RuntimeException($patientInsert->error);
+            }
+            $patientId = (int) $patientInsert->insert_id;
+            $patientInsert->close();
+        }
+
+        $notes = 'Services: General Check-up | ' . $marker;
+        $appointmentInsert = $conn->prepare(
+            "INSERT INTO appointments
+                (patient_id, doctor_id, appointment_date, appointment_time, notes, status,
+                 booking_type, total_display_price, price_channel)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+        );
+        $appointmentInsert->bind_param(
+            'iisssssds',
+            $patientId,
+            $doctorId,
+            $today,
+            $appointmentTime,
+            $notes,
+            $status,
+            $bookingType,
+            $total,
+            $priceChannel
+        );
+        if (!$appointmentInsert->execute()) {
+            throw new RuntimeException($appointmentInsert->error);
+        }
+        $created[] = [
+            'appointment_id' => (int) $appointmentInsert->insert_id,
+            'patient_id' => $patientId,
+            'patient_name' => $patientName,
+            'patient_username' => $patientUsername,
+            'appointment_date' => $today,
+            'appointment_time' => $appointmentTime,
+            'status' => $status,
+            'booking_type' => $bookingType,
+        ];
+        $appointmentInsert->close();
     }
-    $appointmentId = (int) $appointmentInsert->insert_id;
-    $appointmentInsert->close();
 
     $conn->commit();
-    $result['created'] = [
-        'appointment_id' => $appointmentId,
-        'patient_id' => $patientId,
-        'patient_name' => 'Demo Patient',
-        'patient_username' => $patientUsername,
-        'doctor_id' => $doctorId,
-        'appointment_date' => $today,
-        'appointment_time' => $appointmentTime,
-        'status' => $status,
-        'booking_type' => $bookingType,
-    ];
+    $result['created'] = $created;
 } catch (Throwable $e) {
     $conn->rollback();
     http_response_code(500);
