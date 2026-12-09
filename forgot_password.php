@@ -86,12 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
     } elseif ($action === 'reset_password') {
         $userId = (int) ($_SESSION['pw_reset_user_id'] ?? 0);
-        $email = $_SESSION['pw_reset_email'] ?? '';
-        $updatePasswordClicked = isset($_POST['update_password']) && $_POST['update_password'] === '1';
-        if (!$updatePasswordClicked) {
-            $error = 'Click Update password to apply the new password.';
-            $step = 'reset';
-        } elseif ($userId <= 0 || empty($_SESSION['pw_reset_verified'])) {
+        if ($userId <= 0 || empty($_SESSION['pw_reset_verified'])) {
             header('Location: ' . $forgotPasswordAction);
             exit();
         } else {
