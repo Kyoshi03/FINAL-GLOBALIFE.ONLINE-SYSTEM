@@ -28,6 +28,7 @@ function clinic_mail_config(): array {
     $configDirectory = __DIR__ . '/../config/';
     $preferredFilename = clinic_mail_is_live_host() ? 'mail.production.php' : 'mail.local.php';
     $fallbackFilename = clinic_mail_is_live_host() ? 'mail.local.php' : 'mail.production.php';
+    $loadedProductionFile = false;
 
     foreach ([$preferredFilename, $fallbackFilename] as $filename) {
         $path = $configDirectory . $filename;
@@ -38,28 +39,33 @@ function clinic_mail_config(): array {
         $loaded = require $path;
         if (is_array($loaded)) {
             $config = array_merge($config, $loaded);
+            $loadedProductionFile = $filename === 'mail.production.php';
             break;
         }
     }
 
-    $environmentValues = [
-        'host' => getenv('SMTP_HOST'),
-        'port' => getenv('SMTP_PORT'),
-        'encryption' => getenv('SMTP_ENCRYPTION'),
-        'username' => getenv('SMTP_USERNAME'),
-        'password' => getenv('SMTP_PASSWORD'),
-        'from_email' => getenv('SMTP_FROM_EMAIL'),
-        'from_name' => getenv('SMTP_FROM_NAME'),
-    ];
-    foreach ($environmentValues as $key => $value) {
-        if ($value !== false && trim((string) $value) !== '') {
-            $config[$key] = $value;
+    // On live hosting, keep the explicit production file authoritative so an
+    // old server environment variable cannot silently override its credentials.
+    if (!$loadedProductionFile) {
+        $environmentValues = [
+            'host' => getenv('SMTP_HOST'),
+            'port' => getenv('SMTP_PORT'),
+            'encryption' => getenv('SMTP_ENCRYPTION'),
+            'username' => getenv('SMTP_USERNAME'),
+            'password' => getenv('SMTP_PASSWORD'),
+            'from_email' => getenv('SMTP_FROM_EMAIL'),
+            'from_name' => getenv('SMTP_FROM_NAME'),
+        ];
+        foreach ($environmentValues as $key => $value) {
+            if ($value !== false && trim((string) $value) !== '') {
+                $config[$key] = $value;
+            }
         }
-    }
 
-    $enabledEnvironmentValue = getenv('SMTP_ENABLED');
-    if ($enabledEnvironmentValue !== false && trim((string) $enabledEnvironmentValue) !== '') {
-        $config['enabled'] = filter_var($enabledEnvironmentValue, FILTER_VALIDATE_BOOLEAN);
+        $enabledEnvironmentValue = getenv('SMTP_ENABLED');
+        if ($enabledEnvironmentValue !== false && trim((string) $enabledEnvironmentValue) !== '') {
+            $config['enabled'] = filter_var($enabledEnvironmentValue, FILTER_VALIDATE_BOOLEAN);
+        }
     }
 
     $config['host'] = trim((string) $config['host']);
