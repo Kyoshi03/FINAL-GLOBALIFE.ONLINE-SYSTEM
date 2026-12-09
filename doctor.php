@@ -5794,7 +5794,7 @@ include 'includes/header.php';
                     <span>Pending Requests</span>
                     <strong><?php echo (int) $statusTotals['pending']; ?></strong>
                     <small>Needs your action</small>
-                    <a class="pending-link" href="#appointmentRequests">Review requests</a>
+                    <a class="pending-link" href="doctor_view_appointments?status=pending">Review requests</a>
                 </div>
             </div>
             <div class="doctor-clean-card">
