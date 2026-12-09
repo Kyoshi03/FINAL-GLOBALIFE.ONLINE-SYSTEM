@@ -176,6 +176,30 @@ try {
         exit;
     }
 
+    if ($mode === 'verify') {
+        $result = $conn->query("SELECT u.id AS patient_id,
+                                       TRIM(CONCAT_WS(' ', NULLIF(u.first_name, ''), NULLIF(u.middle_name, ''), NULLIF(u.last_name, ''), NULLIF(u.suffix, ''))) AS patient_name,
+                                       u.username, u.email, u.created_at AS registration_timestamp,
+                                       a.id AS appointment_id, a.appointment_date, a.appointment_time,
+                                       a.status, a.booking_type, a.created_at AS appointment_created_at,
+                                       TRIM(CONCAT_WS(' ', NULLIF(d.first_name, ''), NULLIF(d.middle_name, ''), NULLIF(d.last_name, ''), NULLIF(d.suffix, ''))) AS doctor_name,
+                                       q.queue_number, q.status AS queue_status, q.completed_at,
+                                       (SELECT COUNT(*) FROM appointments ax WHERE ax.patient_id = u.id) AS appointment_count
+                                FROM users u
+                                LEFT JOIN appointments a ON a.patient_id = u.id
+                                LEFT JOIN users d ON d.id = a.doctor_id
+                                LEFT JOIN clinic_queue q ON q.appointment_id = a.id
+                                WHERE u.id IN (66, 67, 68, 69, 70)
+                                ORDER BY u.id, a.id");
+        echo json_encode([
+            'ok' => $result !== false,
+            'mode' => 'verify',
+            'records' => $result ? $result->fetch_all(MYSQLI_ASSOC) : [],
+            'note' => 'Read-only verification. No data was changed.',
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
+
     if ($mode !== 'execute') {
         throw new RuntimeException('Unsupported mode.');
     }
