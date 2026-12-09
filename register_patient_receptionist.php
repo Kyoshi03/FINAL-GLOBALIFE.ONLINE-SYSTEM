@@ -582,6 +582,9 @@ $additionalStyles = '
         color: #5b3a91;
         letter-spacing: 0.04em;
     }
+    .rpr-senior-display[hidden] {
+        display: none;
+    }
     .rpr-dob-picker-button {
         width: 100%;
         min-height: 50px;
