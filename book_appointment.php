@@ -1890,6 +1890,17 @@ $currentProgressLabel = $stepLabels[$step] ?? 'Continue booking';
                 function isBookingCutoffPassed(date) {
                     return toIsoDate(date) === calendarToday && bookingCutoffPassedToday;
                 }
+                function appointmentHolidayName(iso) {
+                    var parts = String(iso || '').split('-');
+                    if (parts.length !== 3) return '';
+                    var recurringHolidays = {
+                        '01-01': "New Year's Day",
+                        '12-25': 'Christmas Day',
+                        '12-30': 'Rizal Day',
+                        '12-31': 'Last Day of the Year'
+                    };
+                    return recurringHolidays[parts[1] + '-' + parts[2]] || '';
+                }
                 function isPatientBookedDate(iso) {
                     return Object.prototype.hasOwnProperty.call(appointmentSlotData.patientBookedDates || {}, iso);
                 }
@@ -1904,6 +1915,10 @@ $currentProgressLabel = $stepLabels[$step] ?? 'Continue booking';
                     }
                     if (isBookingCutoffPassed(date)) {
                         return { booked: 0, limit: 0, remaining: 0, open: false, full: false, patientBooked: patientBooked, label: 'Booking closed after 5:00 PM', scheduleText: '' };
+                    }
+                    var holidayName = appointmentHolidayName(iso);
+                    if (holidayName) {
+                        return { booked: 0, limit: 0, remaining: 0, open: false, full: false, patientBooked: patientBooked, label: 'Holiday: ' + holidayName, holidayName: holidayName, scheduleText: '' };
                     }
                     var phpDayOfWeek = date.getDay() === 0 ? 7 : date.getDay();
                     var type = typeSelect.value;
@@ -1935,7 +1950,7 @@ $currentProgressLabel = $stepLabels[$step] ?? 'Continue booking';
                     }
                     var full = limit > 0 && booked >= limit;
                     if (full) label = 'Full';
-                    return { booked: booked, limit: limit, remaining: Math.max(0, limit - booked), open: open, full: full, patientBooked: patientBooked, label: label, scheduleText: scheduleText };
+                    return { booked: booked, limit: limit, remaining: Math.max(0, limit - booked), open: open, full: full, patientBooked: patientBooked, label: label, holidayName: '', scheduleText: scheduleText };
                 }
                 function dateCanBeSelected(date) {
                     var iso = toIsoDate(date);
@@ -1993,7 +2008,7 @@ $currentProgressLabel = $stepLabels[$step] ?? 'Continue booking';
                         } else {
                             dayStatus.textContent = slotInfo.open
                                 ? (slotInfo.full ? 'Full' : slotInfo.booked + '/' + slotInfo.limit + ' booked')
-                                : 'Closed';
+                                : (slotInfo.holidayName ? 'Holiday' : 'Closed');
                             dayButton.title = slotInfo.open
                                 ? (slotInfo.full ? 'Fully booked' : slotInfo.remaining + ' appointment slots remaining' + (slotInfo.scheduleText ? ' | ' + slotInfo.scheduleText : ''))
                                 : slotInfo.label;

@@ -205,6 +205,11 @@ function appointment_reschedule_slot_message(mysqli $conn, array $appointment, s
         return 'The new appointment schedule must be in the future.';
     }
 
+    $holidayName = appointment_holiday_name($date);
+    if ($holidayName !== null) {
+        return 'The clinic is closed on ' . $holidayName . '. Please choose another date.';
+    }
+
     $bookingType = strtolower((string) ($appointment['booking_type'] ?? ''));
     if ($bookingType === 'ultrasound' && !appointment_ultrasound_is_available_date($date)) {
         return 'Ultra sound appointments are available on Wednesday and Saturday, except clinic holidays.';

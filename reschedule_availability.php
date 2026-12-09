@@ -280,7 +280,10 @@ while ($cursor <= $rangeEnd) {
         }
     }
 
-    if (!$doctor || (int) ($doctor['is_active'] ?? 0) !== 1) {
+    $holidayName = appointment_holiday_name($date);
+    if ($holidayName !== null) {
+        $unavailableReasons[$date] = 'Clinic closed on ' . $holidayName . '.';
+    } elseif (!$doctor || (int) ($doctor['is_active'] ?? 0) !== 1) {
         $unavailableReasons[$date] = 'Doctor is not active.';
     } elseif (!$dateSlots) {
         $unavailableReasons[$date] = 'No doctor schedule on this date.';
