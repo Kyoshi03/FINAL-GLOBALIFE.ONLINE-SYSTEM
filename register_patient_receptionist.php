@@ -1068,28 +1068,37 @@ $additionalStyles = '
             size: A4 portrait;
             margin: 14mm;
         }
-        body * {
-            visibility: hidden !important;
+        html,
+        body {
+            width: 100% !important;
+            height: auto !important;
+            min-height: 0 !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            overflow: visible !important;
+            background: #fff !important;
         }
-        #walkInQrModal,
-        #walkInQrModal * {
-            visibility: visible !important;
+        body > * {
+            display: none !important;
         }
         #walkInQrModal {
             display: block !important;
-            position: absolute;
-            inset: 0;
+            position: static !important;
+            width: 100% !important;
+            height: auto !important;
+            min-height: 0 !important;
             padding: 0;
             background: #fff;
         }
         #walkInQrModal .qr-modal {
             width: 100%;
             max-width: none;
-            min-height: 250mm;
+            min-height: 0;
+            box-sizing: border-box;
             border: 2px solid #0f7cc2;
             border-radius: 12px;
             box-shadow: none;
-            padding: 20mm 16mm;
+            padding: 12mm 10mm;
             display: flex;
             flex-direction: column;
             align-items: center;
