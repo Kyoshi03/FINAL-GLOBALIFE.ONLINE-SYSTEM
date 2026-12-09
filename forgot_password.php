@@ -481,7 +481,7 @@ include 'includes/header.php';
                 <?php endif; ?>
 
                 <?php if ($step === 'request'): ?>
-                    <form method="POST" action="<?php echo htmlspecialchars($forgotPasswordAction); ?>" class="forgot-form">
+                    <form method="POST" action="<?php echo htmlspecialchars($forgotPasswordAction); ?>" class="forgot-form" data-forgot-submit="request">
                         <input type="hidden" name="action" value="request_code">
                         <div class="form-group">
                             <label for="recovery_method">Send verification code via</label>
@@ -511,7 +511,7 @@ include 'includes/header.php';
                     </form>
 
                 <?php elseif ($step === 'verify'): ?>
-                    <form method="POST" action="<?php echo htmlspecialchars($forgotPasswordAction); ?>" class="forgot-form">
+                    <form method="POST" action="<?php echo htmlspecialchars($forgotPasswordAction); ?>" class="forgot-form" data-forgot-submit="verify">
                         <input type="hidden" name="action" value="verify_code">
                         <div class="form-group">
                             <label for="code">6-digit code</label>
@@ -544,7 +544,7 @@ include 'includes/header.php';
                     </form>
 
                 <?php else: ?>
-                    <form method="POST" action="<?php echo htmlspecialchars($forgotPasswordAction); ?>" class="forgot-form">
+                    <form method="POST" action="<?php echo htmlspecialchars($forgotPasswordAction); ?>" class="forgot-form" data-forgot-submit="reset">
                         <input type="hidden" name="action" value="reset_password">
                         <div class="form-group">
                             <label for="password">New password</label>
@@ -614,6 +614,21 @@ include 'includes/header.php';
                     toggle.setAttribute('title', shouldShow ? 'Hide password' : 'Show password');
                     toggle.setAttribute('aria-pressed', shouldShow ? 'true' : 'false');
                     icon.innerHTML = shouldShow ? eyeClosedIcon : eyeOpenIcon;
+                });
+            });
+
+            document.querySelectorAll('[data-forgot-submit]').forEach(function (form) {
+                form.addEventListener('submit', function () {
+                    if (!form.checkValidity()) return;
+                    var submitButton = form.querySelector('button[type="submit"]');
+                    if (!submitButton) return;
+                    submitButton.disabled = true;
+                    submitButton.setAttribute('aria-busy', 'true');
+                    submitButton.textContent = {
+                        request: 'Sending...',
+                        verify: 'Verifying...',
+                        reset: 'Updating...'
+                    }[form.getAttribute('data-forgot-submit')] || 'Please wait...';
                 });
             });
         })();

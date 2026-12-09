@@ -1400,9 +1400,10 @@ $additionalScripts = '
                 closeRegistrationModal();
             }
 
-            if (!forgotPasswordFrame.getAttribute("src")) {
-                forgotPasswordFrame.setAttribute("src", "forgot_password?modal=1&v=2");
-            }
+            // Always start a fresh request step when the modal is opened again.
+            // Reusing the iframe kept the previous POST error visible and made
+            // the Continue button appear unresponsive after a failed request.
+            forgotPasswordFrame.setAttribute("src", "forgot_password?modal=1&v=" + Date.now());
             forgotPasswordModal.classList.add("is-open");
             forgotPasswordModal.setAttribute("aria-hidden", "false");
             document.body.style.overflow = "hidden";
