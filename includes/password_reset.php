@@ -106,7 +106,9 @@ function pw_reset_issue_code(string $contact, string $channel = 'email'): array 
     $userId = (int) $user['id'];
     $recent = $conn->prepare(
         'SELECT id FROM password_reset_codes
-         WHERE user_id = ? AND created_at >= DATE_SUB(NOW(), INTERVAL 60 SECOND)
+         WHERE user_id = ?
+           AND used_at IS NULL
+           AND created_at >= DATE_SUB(NOW(), INTERVAL 60 SECOND)
          ORDER BY id DESC LIMIT 1'
     );
     $recent->bind_param('i', $userId);
