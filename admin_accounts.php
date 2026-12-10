@@ -620,7 +620,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const status = document.getElementById("accountStatus");
     const empty = document.getElementById("accountNoMatches");
     const rows = Array.from(document.querySelectorAll("[data-account-row]"));
-    const initialOpenPatientId = <?php echo $openPatientId; ?>;
+    const initialOpenPatientId = ' . $openPatientId . ';
     const pageInfo = document.getElementById("accountPageInfo");
     const pagination = document.getElementById("accountPagination");
     const pageSize = 5;
