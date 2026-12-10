@@ -311,7 +311,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $selectedSpec = trim((string) ($_POST['specialty'] ?? ''));
         $customSpec = trim((string) ($_POST['custom_specialty'] ?? ''));
         $spec = $customSpec !== '' ? $customSpec : $selectedSpec;
-        $email = trim((string) ($_POST['email'] ?? ''));
+        $email = clinic_email_canonical((string) ($_POST['email'] ?? ''));
         $phone = trim((string) ($_POST['phone'] ?? ''));
         $name = $nameParts['display_name'];
         $nameError = admin_doctor_validate_name_parts($nameParts);
@@ -343,8 +343,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $successTitle = 'No changes';
                     $successText = 'There are no changes to save for this doctor profile.';
                 } else {
-                    $stmt = $conn->prepare("UPDATE users SET first_name = ?, middle_name = ?, last_name = ?, suffix = ?, specialty = ?, email = ?, phone = ? WHERE id = ? AND role = 'doctor'");
-                    $stmt->bind_param('sssssssi', $nameParts['first_name'], $nameParts['middle_name'], $nameParts['last_name'], $nameParts['suffix'], $spec, $email, $phone, $id);
+                    $emailCanonical = $email === '' ? null : $email;
+                    $stmt = $conn->prepare("UPDATE users SET first_name = ?, middle_name = ?, last_name = ?, suffix = ?, specialty = ?, email = ?, email_canonical = ?, phone = ? WHERE id = ? AND role = 'doctor'");
+                    $stmt->bind_param('ssssssssi', $nameParts['first_name'], $nameParts['middle_name'], $nameParts['last_name'], $nameParts['suffix'], $spec, $email, $emailCanonical, $phone, $id);
                     if ($stmt->execute()) {
                         $message = 'Doctor profile updated.';
                         $successTitle = 'Profile saved';
@@ -364,7 +365,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $username = trim((string) ($_POST['username'] ?? ''));
         $password = trim((string) ($_POST['password'] ?? ''));
         $spec = trim((string) ($_POST['specialty'] ?? ''));
-        $email = trim((string) ($_POST['email'] ?? ''));
+        $email = clinic_email_canonical((string) ($_POST['email'] ?? ''));
         $phone = trim((string) ($_POST['phone'] ?? ''));
         $parsed = admin_doctor_parse_schedule_slots(true);
         $nameError = admin_doctor_validate_name_parts($nameParts);
@@ -401,8 +402,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $conn->begin_transaction();
                 try {
                     $hash = password_hash($password, PASSWORD_DEFAULT);
-                    $stmt = $conn->prepare("INSERT INTO users (username, password, first_name, middle_name, last_name, suffix, role, specialty, email, phone, is_active) VALUES (?, ?, ?, ?, ?, ?, 'doctor', ?, ?, ?, 1)");
-                    $stmt->bind_param('sssssssss', $username, $hash, $nameParts['first_name'], $nameParts['middle_name'], $nameParts['last_name'], $nameParts['suffix'], $spec, $email, $phone);
+                    $emailCanonical = $email === '' ? null : $email;
+                    $stmt = $conn->prepare("INSERT INTO users (username, password, first_name, middle_name, last_name, suffix, role, specialty, email, email_canonical, phone, is_active) VALUES (?, ?, ?, ?, ?, ?, 'doctor', ?, ?, ?, ?, 1)");
+                    $stmt->bind_param('ssssssssss', $username, $hash, $nameParts['first_name'], $nameParts['middle_name'], $nameParts['last_name'], $nameParts['suffix'], $spec, $email, $emailCanonical, $phone);
                     if (!$stmt->execute()) {
                         throw new RuntimeException('Doctor account insert failed.');
                     }

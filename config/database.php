@@ -47,6 +47,31 @@ define('DB_NAME', dbConfigValue($productionConfig, 'name', 'DB_NAME', 'clinic1_d
 define('DB_HAS_PRODUCTION_CONFIG', $hasProductionConfig);
 define('DB_ENVIRONMENT', $isLiveHost ? 'hosting' : 'local');
 
+/**
+ * Return the value used to identify an email account.
+ * Gmail ignores dots in the local part, so store that comparison value once
+ * and use it for both server-side checks and the database unique key.
+ */
+function clinic_email_canonical(string $email): string {
+    $email = strtolower(trim($email));
+    if ($email === '') {
+        return '';
+    }
+
+    $at = strrpos($email, '@');
+    if ($at === false) {
+        return $email;
+    }
+
+    $local = substr($email, 0, $at);
+    $domain = substr($email, $at + 1);
+    if ($domain === 'gmail.com') {
+        $local = str_replace('.', '', $local);
+    }
+
+    return $local . '@' . $domain;
+}
+
 function dbHasPlaceholderCredentials(): bool {
     $password = trim(DB_PASS);
     return DB_ENVIRONMENT === 'hosting'
@@ -313,6 +338,7 @@ function initDatabase() {
         suffix VARCHAR(10) DEFAULT NULL,
         role ENUM('admin', 'patient', 'doctor') NOT NULL,
         email VARCHAR(100),
+        email_canonical VARCHAR(100) DEFAULT NULL,
         email_verified_at DATETIME DEFAULT NULL,
         phone VARCHAR(20),
         phone_verified_at DATETIME DEFAULT NULL,
@@ -335,7 +361,8 @@ function initDatabase() {
         disabled_reason VARCHAR(120) DEFAULT NULL,
         disabled_details VARCHAR(500) DEFAULT NULL,
         disabled_at DATETIME DEFAULT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_users_email_canonical (email_canonical)
     )");
     $conn->query("UPDATE users SET role = 'admin' WHERE role = 'receptionist'");
     $conn->query("ALTER TABLE users MODIFY COLUMN role ENUM('admin', 'patient', 'doctor') NOT NULL");
@@ -346,6 +373,7 @@ function initDatabase() {
         ['middle_name', "VARCHAR(40) DEFAULT NULL", 'first_name'],
         ['last_name', "VARCHAR(40) DEFAULT NULL", 'middle_name'],
         ['suffix', "VARCHAR(10) DEFAULT NULL", 'last_name'],
+        ['email_canonical', 'VARCHAR(100) DEFAULT NULL', 'email'],
         ['email_verified_at', 'DATETIME DEFAULT NULL', 'email'],
         ['phone_verified_at', 'DATETIME DEFAULT NULL', 'phone'],
         ['gender', "ENUM('Male', 'Female') DEFAULT NULL", 'phone'],
@@ -375,6 +403,9 @@ function initDatabase() {
             $after = !empty($col[2]) ? "AFTER {$col[2]}" : "";
             $conn->query("ALTER TABLE users ADD COLUMN {$col[0]} {$col[1]} {$after}");
         }
+    }
+    if (!dbEnsureEmailIdentitySchema($conn)) {
+        return false;
     }
     $conn->query("ALTER TABLE users MODIFY COLUMN middle_name VARCHAR(40) DEFAULT NULL");
 
@@ -427,6 +458,73 @@ function dbColumnExists($conn, $table, $column) {
     $c = $conn->real_escape_string($column);
     $r = $conn->query("SHOW COLUMNS FROM `$t` LIKE '$c'");
     return $r && $r->num_rows > 0;
+}
+
+function dbEnsureEmailIdentitySchema(mysqli $conn): bool {
+    if (!dbColumnExists($conn, 'users', 'email_canonical')) {
+        if (!$conn->query("ALTER TABLE users ADD COLUMN email_canonical VARCHAR(100) DEFAULT NULL AFTER email")) {
+            error_log('Could not add users.email_canonical: ' . $conn->error);
+            return false;
+        }
+    }
+
+    $result = $conn->query("SELECT id, email FROM users WHERE email IS NOT NULL AND TRIM(email) <> '' ORDER BY id ASC");
+    if (!$result) {
+        error_log('Could not inspect existing user emails before adding the unique email constraint: ' . $conn->error);
+        return false;
+    }
+
+    $canonicalById = [];
+    $owners = [];
+    while ($row = $result->fetch_assoc()) {
+        $id = (int) ($row['id'] ?? 0);
+        $canonical = clinic_email_canonical((string) ($row['email'] ?? ''));
+        if ($id <= 0 || $canonical === '') {
+            continue;
+        }
+        if (isset($owners[$canonical]) && $owners[$canonical] !== $id) {
+            error_log(sprintf(
+                'Duplicate canonical email found; unique constraint was not applied. User IDs %d and %d share %s.',
+                $owners[$canonical],
+                $id,
+                $canonical
+            ));
+            return false;
+        }
+        $owners[$canonical] = $id;
+        $canonicalById[$id] = $canonical;
+    }
+
+    $blankUpdate = $conn->query("UPDATE users SET email_canonical = NULL WHERE email IS NULL OR TRIM(email) = ''");
+    if (!$blankUpdate) {
+        error_log('Could not clear blank canonical email values: ' . $conn->error);
+        return false;
+    }
+
+    $update = $conn->prepare('UPDATE users SET email_canonical = ? WHERE id = ?');
+    if (!$update) {
+        error_log('Could not prepare the canonical email backfill: ' . $conn->error);
+        return false;
+    }
+    foreach ($canonicalById as $id => $canonical) {
+        $update->bind_param('si', $canonical, $id);
+        if (!$update->execute()) {
+            error_log('Could not backfill a canonical email value: ' . $update->error);
+            $update->close();
+            return false;
+        }
+    }
+    $update->close();
+
+    $index = $conn->query("SHOW INDEX FROM users WHERE Key_name = 'uq_users_email_canonical'");
+    if (!$index || $index->num_rows === 0) {
+        if (!$conn->query('ALTER TABLE users ADD UNIQUE KEY uq_users_email_canonical (email_canonical)')) {
+            error_log('Could not add the unique canonical email constraint: ' . $conn->error);
+            return false;
+        }
+    }
+
+    return true;
 }
 
 function initLabBookingSchema($conn) {

@@ -39,7 +39,7 @@ function clinic_registration_phone_digits(string $phone): array
 function clinic_find_duplicate_user(mysqli $conn, string $username, string $email, string $phone): ?array
 {
     $username = trim($username);
-    $email = strtolower(trim($email));
+    $email = clinic_email_canonical($email);
     $phoneDigits = preg_replace('/\D+/', '', trim($phone)) ?? '';
     [$phoneOne, $phoneTwo, $phoneThree] = clinic_registration_phone_digits($phone);
 
@@ -47,7 +47,7 @@ function clinic_find_duplicate_user(mysqli $conn, string $username, string $emai
     $sql = "SELECT id, username, email, phone, role
             FROM users
             WHERE LOWER(username) = LOWER(?)
-               OR (? <> '' AND LOWER(COALESCE(email, '')) = LOWER(?))
+               OR (? <> '' AND email_canonical = ?)
                OR (? <> '' AND {$phoneExpression} IN (?, ?, ?))
             LIMIT 1";
 
@@ -79,8 +79,8 @@ function clinic_duplicate_user_message(array $duplicate, string $username, strin
         return 'Username already exists. Please choose a different username.';
     }
 
-    if ($email !== '' && strcasecmp(trim((string) ($duplicate['email'] ?? '')), trim($email)) === 0) {
-        return 'Email already registered. Please use a different email address.';
+    if ($email !== '' && clinic_email_canonical((string) ($duplicate['email'] ?? '')) === clinic_email_canonical($email)) {
+        return 'This email address is already registered.';
     }
 
     $storedPhone = clinic_registration_phone_digits((string) ($duplicate['phone'] ?? ''));

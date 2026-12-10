@@ -211,11 +211,11 @@ function patient_profile_sensitive_delivery(array $currentUserRow, string $newEm
 }
 
 function patient_profile_email_is_taken(mysqli $conn, int $patientId, string $email): bool {
-    $email = trim(strtolower($email));
+    $email = clinic_email_canonical($email);
     if ($email === '') {
         return false;
     }
-    $stmt = $conn->prepare("SELECT id FROM users WHERE LOWER(email) = ? AND id <> ? LIMIT 1");
+    $stmt = $conn->prepare("SELECT id FROM users WHERE email_canonical = ? AND id <> ? LIMIT 1");
     $stmt->bind_param('si', $email, $patientId);
     $stmt->execute();
     $exists = (bool) $stmt->get_result()->fetch_assoc();
@@ -258,16 +258,17 @@ function patient_profile_send_sensitive_code(array $delivery, string $name, arra
 
 function patient_profile_apply_sensitive_changes(mysqli $conn, int $patientId, array $payload): array {
     if (array_key_exists('email', $payload)) {
-        $email = trim((string) $payload['email']);
+        $email = clinic_email_canonical((string) $payload['email']);
         if ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             return ['ok' => false, 'error' => 'The pending email address is invalid.'];
         }
         if (patient_profile_email_is_taken($conn, $patientId, $email)) {
             return ['ok' => false, 'error' => 'That email address is already used by another account.'];
         }
+        $emailCanonical = $email === '' ? null : $email;
         $emailVerificationSql = $email === '' ? 'email_verified_at = NULL' : 'email_verified_at = NOW()';
-        $stmt = $conn->prepare("UPDATE users SET email = ?, {$emailVerificationSql}, profile_updated_at = NOW() WHERE id = ? AND role = 'patient'");
-        $stmt->bind_param('si', $email, $patientId);
+        $stmt = $conn->prepare("UPDATE users SET email = ?, email_canonical = ?, {$emailVerificationSql}, profile_updated_at = NOW() WHERE id = ? AND role = 'patient'");
+        $stmt->bind_param('ssi', $email, $emailCanonical, $patientId);
         if (!$stmt->execute()) {
             $stmt->close();
             return ['ok' => false, 'error' => 'Could not update the email address.'];

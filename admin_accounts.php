@@ -87,7 +87,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['account_action'] ?? '') ==
     $selectedSpecialty = trim((string) ($_POST['specialty'] ?? ''));
     $customSpecialty = trim((string) ($_POST['custom_specialty'] ?? ''));
     $specialty = $customSpecialty !== '' ? $customSpecialty : $selectedSpecialty;
-    $email = trim((string) ($_POST['email'] ?? ''));
+    $email = clinic_email_canonical((string) ($_POST['email'] ?? ''));
     $phone = trim((string) ($_POST['phone'] ?? ''));
 
     if ($userId <= 0 || $firstName === '' || $lastName === '') {
@@ -95,8 +95,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['account_action'] ?? '') ==
     } elseif ($suffix !== '' && !in_array(strtoupper($suffix), array_map('strtoupper', $suffixOptions), true)) {
         $_SESSION['error'] = 'Please choose a valid suffix.';
     } else {
-        $stmt = $conn->prepare("UPDATE users SET first_name = ?, middle_name = ?, last_name = ?, suffix = ?, specialty = ?, email = ?, phone = ? WHERE id = ? AND role = 'doctor'");
-        $stmt->bind_param('sssssssi', $firstName, $middleName, $lastName, $suffix, $specialty, $email, $phone, $userId);
+        $emailCanonical = $email === '' ? null : $email;
+        $stmt = $conn->prepare("UPDATE users SET first_name = ?, middle_name = ?, last_name = ?, suffix = ?, specialty = ?, email = ?, email_canonical = ?, phone = ? WHERE id = ? AND role = 'doctor'");
+        $stmt->bind_param('ssssssssi', $firstName, $middleName, $lastName, $suffix, $specialty, $email, $emailCanonical, $phone, $userId);
         $saved = $stmt->execute();
         $_SESSION[$saved ? 'success' : 'error'] = $saved ? 'Doctor profile saved.' : 'Doctor profile could not be saved.';
         $stmt->close();

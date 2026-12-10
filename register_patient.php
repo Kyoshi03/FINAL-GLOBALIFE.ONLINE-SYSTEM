@@ -147,7 +147,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $pwd_details = trim((string) ($_POST['pwd_details'] ?? ''));
     $pwd_id_upload = $_FILES['pwd_id'] ?? null;
     $phone = trim($_POST['phone'] ?? '');
-    $email = strtolower(trim($_POST['email'] ?? ''));
+    $email = clinic_email_canonical((string) ($_POST['email'] ?? ''));
     $verification_channel = strtolower(trim($_POST['verification_channel'] ?? 'email'));
     if ($email === '' && $verification_channel === 'email') {
         $verification_channel = 'sms';

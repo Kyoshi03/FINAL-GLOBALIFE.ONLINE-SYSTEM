@@ -267,7 +267,7 @@ function patientProfileHeaderDetails(mysqli $conn, int $patientId, string $fallb
 
 function updatePatientUserProfile(mysqli $conn, int $patientId, array $fields, ?string $photoPath, bool $removePhoto = false): array {
     ensurePatientProfilePhotoColumn($conn);
-    $sql = "UPDATE users SET first_name=?, middle_name=?, last_name=?, suffix=?, email=?, phone=?, gender=?, date_of_birth=?, age=?, civil_status=?, address=?, barangay=?, city=?, emergency_contact_name=?, emergency_contact_relationship=?, emergency_contact_number=?, profile_photo=?, profile_updated_at=NOW() WHERE id=? AND role='patient'";
+    $sql = "UPDATE users SET first_name=?, middle_name=?, last_name=?, suffix=?, email=?, email_canonical=?, phone=?, gender=?, date_of_birth=?, age=?, civil_status=?, address=?, barangay=?, city=?, emergency_contact_name=?, emergency_contact_relationship=?, emergency_contact_number=?, profile_photo=?, profile_updated_at=NOW() WHERE id=? AND role='patient'";
     $stmt = $conn->prepare($sql);
     if (!$stmt) {
         return ['ok' => false, 'error' => 'Could not prepare profile update.'];
@@ -303,7 +303,8 @@ function updatePatientUserProfile(mysqli $conn, int $patientId, array $fields, ?
         $stmt->close();
         return ['ok' => false, 'error' => 'Suffix must not exceed 3 letters.'];
     }
-    $email = (string) ($fields['email'] ?? '');
+    $email = clinic_email_canonical((string) ($fields['email'] ?? ''));
+    $emailCanonical = $email === '' ? null : $email;
     $phone = (string) ($fields['phone'] ?? '');
     $gender = (string) ($fields['gender'] ?? '');
     $dob = (string) ($fields['date_of_birth'] ?? '');
@@ -316,7 +317,7 @@ function updatePatientUserProfile(mysqli $conn, int $patientId, array $fields, ?
     $emRel = (string) ($fields['emergency_contact_relationship'] ?? '');
     $emNum = (string) ($fields['emergency_contact_number'] ?? '');
     $photo = $removePhoto ? null : $photoPath;
-    $bindTypes = str_repeat('s', 17) . 'i';
+    $bindTypes = str_repeat('s', 18) . 'i';
     $stmt->bind_param(
         $bindTypes,
         $firstName,
@@ -324,6 +325,7 @@ function updatePatientUserProfile(mysqli $conn, int $patientId, array $fields, ?
         $lastName,
         $suffix,
         $email,
+        $emailCanonical,
         $phone,
         $gender,
         $dob,

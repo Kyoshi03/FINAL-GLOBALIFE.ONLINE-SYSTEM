@@ -187,7 +187,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($error !== '') {
                 // Keep the form values for correction; no account is created yet.
             } else {
-            $emailForInsert = $email === '' ? null : $email;
+            $emailForInsert = $email === '' ? null : clinic_email_canonical($email);
+            $emailCanonical = $emailForInsert;
             $normalizedPhone = $phone === '' ? '' : (clinic_sms_normalize_phone($phone) ?? $phone);
             
             // Hash password
@@ -198,13 +199,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $conn->prepare(
                 "INSERT INTO users (
                     username, password, first_name, middle_name, last_name, suffix, role, is_active,
-                    email, phone, gender, date_of_birth, age, civil_status, pwd_type, pwd_details,
+                    email, email_canonical, phone, gender, date_of_birth, age, civil_status, pwd_type, pwd_details,
                     pwd_id_path, address, barangay, city, emergency_contact_name,
                     emergency_contact_relationship, emergency_contact_number, pregnancy_status,
                     pregnancy_lmp_date, pregnancy_edd_date
                 ) VALUES (
                     ?, ?, ?, ?, ?, ?, ?, 1,
-                    ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                     ?, ?, ?, ?, ?, ?, ?, ?, ?
                 )"
             );
@@ -213,7 +214,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $pregnancyStatusForInsert = $pregnancy_status === 'Pregnant' ? 'Pregnant' : '';
             $pregnancyLmpForInsert = $pregnancyStatusForInsert !== '' && $pregnancy_lmp_date !== '' ? $pregnancy_lmp_date : null;
             $pregnancyEddForInsert = $pregnancyStatusForInsert !== '' && $pregnancy_edd_date !== '' ? $pregnancy_edd_date : null;
-            $stmt->bind_param("sssssssssssisssssssssssss", $username, $hashed_password, $first_name, $middle_name, $last_name, $suffix, $role, $emailForInsert, $normalizedPhone, $gender, $date_of_birth, $age, $civil_status, $pwd_type, $pwdDetailsForInsert, $pwd_id_path, $fullAddress, $barangay, $city, $emergency_contact_name, $emergency_contact_relationship, $emergency_contact_number, $pregnancyStatusForInsert, $pregnancyLmpForInsert, $pregnancyEddForInsert);
+            $bindTypes = str_repeat('s', 12) . 'i' . str_repeat('s', 13);
+            $stmt->bind_param($bindTypes, $username, $hashed_password, $first_name, $middle_name, $last_name, $suffix, $role, $emailForInsert, $emailCanonical, $normalizedPhone, $gender, $date_of_birth, $age, $civil_status, $pwd_type, $pwdDetailsForInsert, $pwd_id_path, $fullAddress, $barangay, $city, $emergency_contact_name, $emergency_contact_relationship, $emergency_contact_number, $pregnancyStatusForInsert, $pregnancyLmpForInsert, $pregnancyEddForInsert);
             
             if ($stmt->execute()) {
                 $newPatientId = (int) $stmt->insert_id;

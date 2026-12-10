@@ -103,8 +103,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $conn = getDBConnection();
 
             $username = (string) $patient['username'];
-            $email = strtolower(trim((string) ($patient['email'] ?? '')));
-            $emailForInsert = $email === '' ? null : strtolower($email);
+            $email = clinic_email_canonical((string) ($patient['email'] ?? ''));
+            $emailForInsert = $email === '' ? null : $email;
+            $emailCanonicalForInsert = $emailForInsert;
             $phoneForCheck = (string) ($patient['phone'] ?? '');
             $pwdType = trim((string) ($patient['pwd_type'] ?? ''));
             $pwdDetails = trim((string) ($patient['pwd_details'] ?? ''));
@@ -161,7 +162,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $emergencyNumber = (string) $patient['emergency_contact_number'];
                 $insert = $conn->prepare(
                     'INSERT INTO users (
-                        username, password, first_name, middle_name, last_name, suffix, role, is_active, email, phone, gender,
+                        username, password, first_name, middle_name, last_name, suffix, role, is_active, email, email_canonical, phone, gender,
                         date_of_birth, age, civil_status, pwd_type, pwd_details, pwd_id_path, address, barangay, city,
                         emergency_contact_name, emergency_contact_relationship,
                         emergency_contact_number, pregnancy_status, pregnancy_lmp_date, pregnancy_edd_date
@@ -175,7 +176,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $pregnancyStatusForInsert = $pregnancyStatus === 'Pregnant' ? 'Pregnant' : '';
                 $pregnancyLmpForInsert = $pregnancyStatusForInsert !== '' && $pregnancyLmpDate !== '' ? $pregnancyLmpDate : null;
                 $pregnancyEddForInsert = $pregnancyStatusForInsert !== '' && $pregnancyEddDate !== '' ? $pregnancyEddDate : null;
-                $bindTypes = str_repeat('s', 11) . 'i' . str_repeat('s', 13);
+                $bindTypes = str_repeat('s', 12) . 'i' . str_repeat('s', 13);
                 if (!$insert) {
                     $created = false;
                     $insertError = $conn->errno;
@@ -190,6 +191,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $suffix,
                         $role,
                         $emailForInsert,
+                        $emailCanonicalForInsert,
                         $phone,
                         $gender,
                         $dateOfBirth,
