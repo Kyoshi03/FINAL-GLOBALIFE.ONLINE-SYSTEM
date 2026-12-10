@@ -7,6 +7,7 @@ if (($_GET['token'] ?? '') !== 'gl-email-scan-20261210') {
 }
 
 require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/includes/user_registration.php';
 
 $conn = @new mysqli(DB_HOST, DB_USER, DB_PASS, DB_NAME);
 if ($conn->connect_error) {
@@ -50,6 +51,15 @@ if ($selectedResult) {
     }
 }
 
+$duplicateTest = null;
+$duplicateTestMessage = null;
+$appConn = getDBConnection();
+$duplicateTest = clinic_find_duplicate_user($appConn, 'fresh-test-user-2026', 'ana.de.castro@gmail.com', '');
+if ($duplicateTest) {
+    $duplicateTestMessage = clinic_duplicate_user_message($duplicateTest, 'fresh-test-user-2026', 'ana.de.castro@gmail.com', '');
+}
+$appConn->close();
+
 header('Content-Type: application/json; charset=utf-8');
 echo json_encode([
     'ok' => true,
@@ -57,5 +67,9 @@ echo json_encode([
     'unique_index' => $hasIndex,
     'duplicate_groups' => $duplicates,
     'selected_test_accounts' => $selected,
+    'duplicate_detection_test' => [
+        'matched_user_id' => $duplicateTest ? (int) ($duplicateTest['id'] ?? 0) : null,
+        'message' => $duplicateTestMessage,
+    ],
 ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
 $conn->close();
