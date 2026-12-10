@@ -75,6 +75,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['doctor_patient_action'] ??
             if (!empty($result['ok'])) {
                 $message = 'Medical note saved successfully.';
                 $feedbackType = 'success';
+                $openMedicalPatientId = 0;
+                $clinicalForm = [];
             } else {
                 $error = $result['error'] ?? 'Failed to save medical note.';
                 $feedbackType = 'error';
