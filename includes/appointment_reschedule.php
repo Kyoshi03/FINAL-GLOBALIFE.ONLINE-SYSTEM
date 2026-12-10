@@ -199,6 +199,9 @@ function appointment_reschedule_slot_message(mysqli $conn, array $appointment, s
     if (!preg_match('/^\d{2}:\d{2}:\d{2}$/', $time) || !appointment_reschedule_at($date, $time)) {
         return 'Choose a valid new appointment time.';
     }
+    if (appointment_date_booking_cutoff_passed($date)) {
+        return 'The clinic is already closed for today. Please choose another date.';
+    }
     $now = new DateTimeImmutable('now', new DateTimeZone('Asia/Manila'));
     $appointmentAt = appointment_reschedule_at($date, $time);
     if (!$appointmentAt || $appointmentAt <= $now) {

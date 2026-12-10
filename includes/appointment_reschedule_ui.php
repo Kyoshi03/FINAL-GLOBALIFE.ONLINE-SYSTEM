@@ -490,7 +490,8 @@ unset($_SESSION['reschedule_error']);
             }
             var option = document.createElement('option');
             option.value = value;
-            option.textContent = formatDateLabel(value);
+            option.textContent = formatDateLabel(value)
+                + (availability && availability.clinic_closed_today && value === today ? ' (Clinic closed)' : '');
             groups[key].appendChild(option);
         });
         var selectedDate = dateIsAvailable(preferredDate) ? preferredDate : dates[0];
@@ -621,8 +622,21 @@ unset($_SESSION['reschedule_error']);
     }
 
     function updateAvailabilityForSelection() {
-        if (!availability || availability.booking_type !== 'consultation') {
+        if (!availability) {
+            return true;
+        }
+        if (availability.clinic_closed_today && dateInput.value === today) {
+            var closedMessage = 'The clinic is already closed for today. Please choose another date.';
+            dateInput.setCustomValidity(closedMessage);
+            if (timeInput) timeInput.setCustomValidity(closedMessage);
+            setAvailabilityNote(closedMessage, 'error');
+            updateSelectedSummary();
+            return false;
+        }
+        if (availability.booking_type !== 'consultation') {
             updateTimeMinimum();
+            dateInput.setCustomValidity('');
+            if (timeInput) timeInput.setCustomValidity('');
             return true;
         }
         var date = dateInput.value;
@@ -691,8 +705,8 @@ unset($_SESSION['reschedule_error']);
                         : 'Laboratory appointments are available Monday to Saturday.',
                     'ready'
                 );
-                setSubmitEnabled(true);
                 updateTimeMinimum();
+                setSubmitEnabled(updateAvailabilityForSelection());
                 return;
             }
             if (data.booking_type !== 'consultation') {
@@ -869,10 +883,10 @@ unset($_SESSION['reschedule_error']);
                 return;
             }
         }
-        if (availability && availability.booking_type === 'consultation' && !updateAvailabilityForSelection()) {
+        if (availability && !updateAvailabilityForSelection()) {
             event.preventDefault();
             dateInput.reportValidity();
-            timeInput.reportValidity();
+            if (availability.booking_type === 'consultation') timeInput.reportValidity();
         }
     });
     modal.querySelectorAll('[data-close-reschedule]').forEach(function (button) {

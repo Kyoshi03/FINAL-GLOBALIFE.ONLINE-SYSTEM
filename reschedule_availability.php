@@ -121,6 +121,9 @@ if ($bookingType === 'ultrasound') {
             $unavailableReasons[$date] = 'Ultrasound is available on Wednesday and Saturday only.';
         } elseif ($booked >= $limit) {
             $unavailableReasons[$date] = 'Ultrasound is fully booked on this date.';
+        } elseif (appointment_date_booking_cutoff_passed($date)) {
+            $availableDates[] = $date;
+            $unavailableReasons[$date] = 'The clinic is already closed for today. Please choose another date.';
         } else {
             $availableDates[] = $date;
         }
@@ -135,6 +138,7 @@ if ($bookingType === 'ultrasound') {
         'available_dates' => $availableDates,
         'booked_by_date' => $bookedByDate,
         'unavailable_reasons' => $unavailableReasons,
+        'clinic_closed_today' => appointment_date_booking_cutoff_passed($today->format('Y-m-d')),
     ]);
 }
 
@@ -178,6 +182,9 @@ if (in_array($bookingType, ['package', 'individual'], true)) {
             $unavailableReasons[$date] = 'Laboratory appointments are available Monday to Saturday only.';
         } elseif ($booked >= $limit) {
             $unavailableReasons[$date] = 'Laboratory appointments are fully booked on this date.';
+        } elseif (appointment_date_booking_cutoff_passed($date)) {
+            $availableDates[] = $date;
+            $unavailableReasons[$date] = 'The clinic is already closed for today. Please choose another date.';
         } else {
             $availableDates[] = $date;
         }
@@ -192,6 +199,7 @@ if (in_array($bookingType, ['package', 'individual'], true)) {
         'available_dates' => $availableDates,
         'booked_by_date' => $bookedByDate,
         'unavailable_reasons' => $unavailableReasons,
+        'clinic_closed_today' => appointment_date_booking_cutoff_passed($today->format('Y-m-d')),
     ]);
 }
 
@@ -290,7 +298,9 @@ while ($cursor <= $rangeEnd) {
     } elseif ($booked >= $limit) {
         $unavailableReasons[$date] = 'Doctor is fully booked on this date.';
     } elseif (!$hasFutureTime) {
-        $unavailableReasons[$date] = 'No remaining schedule today.';
+        $unavailableReasons[$date] = appointment_date_booking_cutoff_passed($date)
+            ? 'The clinic is already closed for today. Please choose another date.'
+            : 'No remaining schedule today.';
     } else {
         $availableDates[] = $date;
         $slotsByDate[$date] = $dateSlots;
@@ -309,4 +319,5 @@ reschedule_availability_response($baseResponse + [
     'slots_by_date' => $slotsByDate,
     'booked_by_date' => $bookedByDate,
     'unavailable_reasons' => $unavailableReasons,
+    'clinic_closed_today' => appointment_date_booking_cutoff_passed($today->format('Y-m-d')),
 ]);
