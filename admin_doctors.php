@@ -240,27 +240,6 @@ function admin_doctor_form_slots(array $source = []): array {
     return [['day_of_week' => 1, 'time_start' => '09:00', 'time_end' => '12:00']];
 }
 
-function admin_doctor_table_exists(mysqli $conn, string $table): bool {
-    $safeTable = $conn->real_escape_string($table);
-    $result = $conn->query("SHOW TABLES LIKE '{$safeTable}'");
-    return $result && $result->num_rows > 0;
-}
-
-function admin_doctor_authored_record_count(mysqli $conn, int $doctorId): int {
-    $total = 0;
-    foreach (['medical_records', 'lab_result_entries'] as $table) {
-        if (!admin_doctor_table_exists($conn, $table)) {
-            continue;
-        }
-        $stmt = $conn->prepare("SELECT COUNT(*) AS total FROM `{$table}` WHERE author_id = ?");
-        $stmt->bind_param('i', $doctorId);
-        $stmt->execute();
-        $total += (int) ($stmt->get_result()->fetch_assoc()['total'] ?? 0);
-        $stmt->close();
-    }
-    return $total;
-}
-
 $openAddDoctorModal = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {

@@ -39,17 +39,6 @@ function doctor_clinical_ensure_schema(mysqli $conn): void {
         }
     }
 
-    $conn->query("CREATE TABLE IF NOT EXISTS lab_result_entries (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        patient_id INT NOT NULL,
-        author_id INT NOT NULL,
-        lab_service_id INT NULL,
-        test_name VARCHAR(255) NOT NULL,
-        result_text TEXT,
-        result_date DATE NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        INDEX idx_labres_patient (patient_id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 }
 
 function doctor_clinical_patient_exists(mysqli $conn, int $patientId): bool {
@@ -143,33 +132,6 @@ function doctor_clinical_update_medical(mysqli $conn, int $recordId, int $patien
     return ['ok' => true, 'message' => 'Medical note updated.', 'id' => $recordId];
 }
 
-function doctor_clinical_save_lab(mysqli $conn, int $patientId, int $authorId, string $name, string $text, string $date, int $serviceId = 0): array {
-    doctor_clinical_ensure_schema($conn);
-    $name = trim($name);
-    $text = trim($text);
-    $date = trim($date);
-    if ($name === '' || $date === '') {
-        return ['ok' => false, 'error' => 'Test name and result date are required.'];
-    }
-    if (strtotime($date) === false) {
-        return ['ok' => false, 'error' => 'Invalid result date.'];
-    }
-    if ($serviceId > 0) {
-        $stmt = $conn->prepare('INSERT INTO lab_result_entries (patient_id, author_id, lab_service_id, test_name, result_text, result_date) VALUES (?, ?, ?, ?, ?, ?)');
-        $stmt->bind_param('iiisss', $patientId, $authorId, $serviceId, $name, $text, $date);
-    } else {
-        $stmt = $conn->prepare('INSERT INTO lab_result_entries (patient_id, author_id, lab_service_id, test_name, result_text, result_date) VALUES (?, ?, NULL, ?, ?, ?)');
-        $stmt->bind_param('iisss', $patientId, $authorId, $name, $text, $date);
-    }
-    if (!$stmt->execute()) {
-        $stmt->close();
-        return ['ok' => false, 'error' => 'Failed to save lab result.'];
-    }
-    $id = (int) $conn->insert_id;
-    $stmt->close();
-    return ['ok' => true, 'message' => 'Lab result saved.', 'id' => $id];
-}
-
 function doctor_clinical_fetch_medical(mysqli $conn, int $id, int $doctorId = 0): ?array {
     doctor_clinical_ensure_schema($conn);
     $accessSql = '';
@@ -189,34 +151,6 @@ function doctor_clinical_fetch_medical(mysqli $conn, int $id, int $doctorId = 0)
         JOIN users p ON p.id = m.patient_id
         LEFT JOIN users u ON u.id = m.author_id
         WHERE m.id = ?{$accessSql} LIMIT 1");
-    if ($doctorId > 0) {
-        $stmt->bind_param('ii', $id, $doctorId);
-    } else {
-        $stmt->bind_param('i', $id);
-    }
-    $stmt->execute();
-    $row = $stmt->get_result()->fetch_assoc();
-    $stmt->close();
-    return $row ?: null;
-}
-
-function doctor_clinical_fetch_lab(mysqli $conn, int $id, int $doctorId = 0): ?array {
-    doctor_clinical_ensure_schema($conn);
-    $accessSql = '';
-    if ($doctorId > 0) {
-        // Keep lab exports under the same consultation access rule.
-        $accessSql = " AND EXISTS (
-            SELECT 1 FROM appointments a
-            WHERE a.patient_id = l.patient_id
-              AND a.doctor_id = ?
-              AND a.booking_type = 'consultation'
-        )";
-    }
-    $stmt = $conn->prepare("SELECT l.*, " . dbUsersNameExpression('p') . " AS patient_name, p.date_of_birth, p.gender, p.phone, p.email, " . dbUsersNameExpression('u') . " AS author_name
-        FROM lab_result_entries l
-        JOIN users p ON p.id = l.patient_id
-        LEFT JOIN users u ON u.id = l.author_id
-        WHERE l.id = ?{$accessSql} LIMIT 1");
     if ($doctorId > 0) {
         $stmt->bind_param('ii', $id, $doctorId);
     } else {
@@ -266,46 +200,11 @@ function doctor_clinical_logo_src(): string {
         : 'data:image/png;base64,' . base64_encode($contents);
 }
 
-function doctor_clinical_lab_report_rows(string $testName, string $resultText): array {
-    $lines = preg_split('/\R/', trim($resultText)) ?: [];
-    $rows = [];
-
-    foreach ($lines as $line) {
-        $line = trim($line);
-        if ($line === '' || strpos($line, '|') === false) {
-            continue;
-        }
-
-        $parts = array_map('trim', explode('|', $line));
-        $rows[] = [
-            'test' => $parts[0] ?? '',
-            'result' => $parts[1] ?? '',
-            'range' => $parts[2] ?? '',
-            'unit' => $parts[3] ?? '',
-        ];
-    }
-
-    if ($rows) {
-        return $rows;
-    }
-
-    return [[
-        'test' => $testName,
-        'result' => trim($resultText) !== '' ? trim($resultText) : 'No result details recorded.',
-        'range' => '',
-        'unit' => '',
-    ]];
-}
-
-function doctor_clinical_render_export_html(array $data, string $type): string {
-    $isLab = $type === 'lab';
-    $title = $isLab ? 'Laboratory Report' : 'Medical Record';
-    $recordDate = $isLab ? ($data['result_date'] ?? '') : ($data['created_at'] ?? '');
+function doctor_clinical_render_export_html(array $data): string {
+    $title = 'Medical Record';
+    $recordDate = $data['created_at'] ?? '';
     $patientId = (int) ($data['patient_id'] ?? 0);
-    $labRows = $isLab
-        ? doctor_clinical_lab_report_rows((string) ($data['test_name'] ?? ''), (string) ($data['result_text'] ?? ''))
-        : [];
-    $medicalRows = $isLab ? [] : array_merge([
+    $medicalRows = array_merge([
         'Record Title' => $data['title'] ?? '',
     ], doctor_medical_sections_for_display($data));
 
@@ -371,22 +270,6 @@ body{font-family:Arial,sans-serif;color:#163744;background:#edf4f6;margin:0}
     <div class="patient-field"><span>Prepared by</span><strong><?php echo htmlspecialchars((string) ($data['author_name'] ?? 'Clinic staff')); ?></strong></div>
   </div>
 
-  <?php if ($isLab): ?>
-    <h2 class="report-title"><?php echo htmlspecialchars((string) ($data['test_name'] ?? 'Laboratory Result')); ?></h2>
-    <table class="result-table">
-      <thead><tr><th>Test name</th><th>Result</th><th>Reference range</th><th>Units</th></tr></thead>
-      <tbody>
-      <?php foreach ($labRows as $row): ?>
-        <tr>
-          <td><?php echo htmlspecialchars((string) $row['test']); ?></td>
-          <td><?php echo htmlspecialchars((string) $row['result']); ?></td>
-          <td class="<?php echo $row['range'] === '' ? 'empty-cell' : ''; ?>"><?php echo htmlspecialchars($row['range'] !== '' ? (string) $row['range'] : 'Not provided'); ?></td>
-          <td class="<?php echo $row['unit'] === '' ? 'empty-cell' : ''; ?>"><?php echo htmlspecialchars($row['unit'] !== '' ? (string) $row['unit'] : 'Not provided'); ?></td>
-        </tr>
-      <?php endforeach; ?>
-      </tbody>
-    </table>
-  <?php else: ?>
     <h2 class="report-title"><?php echo htmlspecialchars((string) ($data['title'] ?? 'Medical Record')); ?></h2>
     <table class="result-table medical-table">
       <thead><tr><th>Clinical section</th><th>Findings and notes</th></tr></thead>
@@ -396,7 +279,6 @@ body{font-family:Arial,sans-serif;color:#163744;background:#edf4f6;margin:0}
       <?php endforeach; ?>
       </tbody>
     </table>
-  <?php endif; ?>
 
   <div class="signoff">
     <div class="signature">

@@ -141,7 +141,7 @@ function doctor_table_exists(mysqli $conn, string $table): bool {
 $conn = getDBConnection();
 if (
     function_exists('initLabBookingSchema') &&
-    (!doctor_table_exists($conn, 'medical_records') || !doctor_table_exists($conn, 'lab_result_entries'))
+    !doctor_table_exists($conn, 'medical_records')
 ) {
     initLabBookingSchema($conn);
 }
@@ -244,15 +244,6 @@ if ($row = $recordCountStmt->get_result()->fetch_assoc()) {
     $todayRecordCount = (int) $row['total'];
 }
 $recordCountStmt->close();
-
-$todayLabCount = 0;
-$labCountStmt = $conn->prepare('SELECT COUNT(*) AS total FROM lab_result_entries WHERE DATE(created_at) = ?');
-$labCountStmt->bind_param('s', $today);
-$labCountStmt->execute();
-if ($row = $labCountStmt->get_result()->fetch_assoc()) {
-    $todayLabCount = (int) $row['total'];
-}
-$labCountStmt->close();
 
 function doctor_summary_valid_date(string $date): bool {
     $parsed = DateTime::createFromFormat('!Y-m-d', $date);

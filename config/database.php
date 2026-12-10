@@ -284,7 +284,6 @@ function dbDropTableIfPresent(mysqli $conn, string $table): void {
 function repairBrokenEngineTables(mysqli $conn): void {
     $knownTables = [
         'appointment_services',
-        'lab_result_entries',
         'medical_records',
         'password_reset_codes',
         'appointments',
@@ -638,21 +637,6 @@ function initDoctorClinicalSchema(mysqli $conn): void {
         FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE,
         INDEX idx_med_patient (patient_id)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-    $conn->query("CREATE TABLE IF NOT EXISTS lab_result_entries (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        patient_id INT NOT NULL,
-        author_id INT NOT NULL,
-        lab_service_id INT NULL,
-        test_name VARCHAR(255) NOT NULL,
-        result_text TEXT,
-        result_date DATE NOT NULL,
-        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (patient_id) REFERENCES users(id) ON DELETE CASCADE,
-        FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE,
-        FOREIGN KEY (lab_service_id) REFERENCES lab_services(id) ON DELETE SET NULL,
-        INDEX idx_labres_patient (patient_id)
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
-
     $conn->query("CREATE TABLE IF NOT EXISTS password_reset_codes (
         id INT AUTO_INCREMENT PRIMARY KEY,
         user_id INT NOT NULL,

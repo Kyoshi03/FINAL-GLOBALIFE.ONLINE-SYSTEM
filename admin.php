@@ -450,7 +450,6 @@ $inactiveLabServices = admin_count_query($conn, 'SELECT COUNT(*) AS total FROM l
 $packages = admin_count_query($conn, 'SELECT COUNT(*) AS total FROM lab_services WHERE is_package = 1');
 $individualTests = admin_count_query($conn, 'SELECT COUNT(*) AS total FROM lab_services WHERE is_package = 0');
 $medicalRecordCount = admin_count_query($conn, 'SELECT COUNT(*) AS total FROM medical_records');
-$labResultCount = admin_count_query($conn, 'SELECT COUNT(*) AS total FROM lab_result_entries');
 
 $doctors = [];
 $doctorNameSql = dbUsersNameExpression();

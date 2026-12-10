@@ -1,6 +1,6 @@
 <?php
 /**
- * Small single-page PDF renderer for doctor medical record and lab result exports.
+ * Small single-page PDF renderer for doctor medical record exports.
  * Uses built-in PDF fonts only so the export works without Composer libraries.
  */
 
@@ -325,11 +325,10 @@ function clinic_pdf_report_table_row(array &$ops, float &$top, string $label, st
     $top = $bottom;
 }
 
-function clinic_doctor_pdf_output(string $type, array $record): void {
+function clinic_doctor_pdf_output(array $record): void {
     $ops = [];
     $logo = clinic_pdf_png_image(__DIR__ . '/../globalife.png');
-    $isLab = $type === 'lab';
-    $recordDate = $isLab ? ($record['result_date'] ?? '') : ($record['created_at'] ?? '');
+    $recordDate = $record['created_at'] ?? '';
     $patientId = (int) ($record['patient_id'] ?? 0);
     $patientName = (string) ($record['patient_name'] ?? 'N/A');
     $authorName = (string) ($record['author_name'] ?? 'Clinic staff');
@@ -349,7 +348,7 @@ function clinic_doctor_pdf_output(string $type, array $record): void {
     clinic_pdf_text($ops, 410, 728, 8.5, 'Report date: ' . doctor_clinical_report_date($recordDate));
 
     $ops[] = "0.08 0.56 0.57 rg 70 671 455 26 re f";
-    clinic_pdf_white_center_text($ops, 680, 12, $isLab ? 'LABORATORY REPORT' : 'MEDICAL RECORD');
+    clinic_pdf_white_center_text($ops, 680, 12, 'MEDICAL RECORD');
 
     clinic_pdf_report_field($ops, 70, 651, 'Patient name', $patientName);
     clinic_pdf_report_field($ops, 315, 651, 'Age', doctor_clinical_report_age($record['date_of_birth'] ?? null));
@@ -358,25 +357,18 @@ function clinic_doctor_pdf_output(string $type, array $record): void {
     clinic_pdf_report_field($ops, 70, 611, 'Contact', (string) ($record['phone'] ?? 'Not recorded'));
     clinic_pdf_report_field($ops, 315, 611, 'Prepared by', $authorName);
 
-    clinic_pdf_center_text($ops, 565, 13, $isLab ? (string) ($record['test_name'] ?? 'Laboratory Result') : 'MEDICAL NOTE', true);
+    clinic_pdf_center_text($ops, 565, 13, 'MEDICAL NOTE', true);
     $top = 548;
     clinic_pdf_line($ops, 70, $top, 525, $top, 1.2);
     $ops[] = "0.93 0.97 0.97 rg 70 522 455 26 re f";
-    clinic_pdf_text($ops, 80, 532, 8.5, $isLab ? 'TEST' : 'CLINICAL SECTION', true);
-    clinic_pdf_text($ops, 260, 532, 8.5, $isLab ? 'RESULT' : 'FINDINGS AND NOTES', true);
+    clinic_pdf_text($ops, 80, 532, 8.5, 'CLINICAL SECTION', true);
+    clinic_pdf_text($ops, 260, 532, 8.5, 'FINDINGS AND NOTES', true);
     $top = 522;
 
-    if ($isLab) {
-        clinic_pdf_report_table_row($ops, $top, 'Test name', (string) ($record['test_name'] ?? 'N/A'), 2);
-        clinic_pdf_report_table_row($ops, $top, 'Result date', doctor_clinical_report_date($record['result_date'] ?? null), 2);
-        clinic_pdf_report_table_row($ops, $top, 'Prepared by', $authorName, 2);
-        clinic_pdf_report_table_row($ops, $top, 'Result details', (string) ($record['result_text'] ?? ''), 10);
-    } else {
-        clinic_pdf_report_table_row($ops, $top, 'Record title', (string) ($record['title'] ?? 'Medical note'), 2);
-        clinic_pdf_report_table_row($ops, $top, 'Temperature', (string) ($record['temperature'] ?? 'Not recorded'), 2);
-        clinic_pdf_report_table_row($ops, $top, 'Weight', (string) ($record['weight'] ?? 'Not recorded'), 2);
-        clinic_pdf_report_table_row($ops, $top, 'Notes', (string) ($record['notes'] ?? $record['content'] ?? ''), 8);
-    }
+    clinic_pdf_report_table_row($ops, $top, 'Record title', (string) ($record['title'] ?? 'Medical note'), 2);
+    clinic_pdf_report_table_row($ops, $top, 'Temperature', (string) ($record['temperature'] ?? 'Not recorded'), 2);
+    clinic_pdf_report_table_row($ops, $top, 'Weight', (string) ($record['weight'] ?? 'Not recorded'), 2);
+    clinic_pdf_report_table_row($ops, $top, 'Notes', (string) ($record['notes'] ?? $record['content'] ?? ''), 8);
 
     clinic_pdf_line($ops, 360, 140, 525, 140, 0.55);
     clinic_pdf_center_text($ops, 125, 9.5, $authorName, true);
@@ -387,7 +379,7 @@ function clinic_doctor_pdf_output(string $type, array $record): void {
 
     $pdf = clinic_pdf_build(implode("\n", $ops), $logo);
     $safeName = preg_replace('/[^A-Za-z0-9_-]+/', '_', strtolower($patientName)) ?: 'patient';
-    $fileName = $safeName . '_' . ($isLab ? 'lab_result' : 'medical_record') . '.pdf';
+    $fileName = $safeName . '_medical_record.pdf';
 
     header('Content-Type: application/pdf');
     header('Content-Disposition: attachment; filename="' . $fileName . '"');
