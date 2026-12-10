@@ -169,6 +169,7 @@ while ($countResult && ($row = $countResult->fetch_assoc())) {
 }
 
 $users = [];
+$openPatientId = max(0, (int) ($_GET['patient'] ?? 0));
 $userNameSql = dbUsersNameExpression();
 $result = $conn->query(
     "SELECT id, username, {$userNameSql} AS full_name, first_name, middle_name, last_name, suffix,
@@ -619,6 +620,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const status = document.getElementById("accountStatus");
     const empty = document.getElementById("accountNoMatches");
     const rows = Array.from(document.querySelectorAll("[data-account-row]"));
+    const initialOpenPatientId = <?php echo $openPatientId; ?>;
     const pageInfo = document.getElementById("accountPageInfo");
     const pagination = document.getElementById("accountPagination");
     const pageSize = 5;
@@ -1244,6 +1246,30 @@ document.addEventListener("DOMContentLoaded", function () {
         patientModal.setAttribute("aria-hidden", "false");
     }
 
+    function openLinkedPatient() {
+        if (initialOpenPatientId <= 0) return;
+        const targetRow = rows.find(function (row) {
+            return row.getAttribute("data-account-id") === String(initialOpenPatientId);
+        });
+        if (targetRow && !filteredRows.includes(targetRow)) {
+            if (search) search.value = "";
+            if (role) role.value = "";
+            if (status) status.value = "";
+            filterAccounts();
+        }
+        if (targetRow) {
+            const targetIndex = filteredRows.indexOf(targetRow);
+            if (targetIndex >= 0) {
+                currentPage = Math.floor(targetIndex / pageSize) + 1;
+                renderAccounts();
+                targetRow.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+        }
+        openPatientModal(initialOpenPatientId);
+    }
+
+    openLinkedPatient();
+
     function closePatientModal() {
         if (!patientModal) return;
         closeAdminAppointmentDetails();
@@ -1407,7 +1433,7 @@ include 'includes/header.php';
                         ? (($user['slots'] ?? []) ?: [['day_of_week' => 1, 'time_start' => '09:00:00', 'time_end' => '12:00:00']])
                         : [];
                     ?>
-                    <article class="account-row<?php echo $userRole === 'patient' ? ' account-row-patient' : ''; ?>" data-account-row data-role="<?php echo htmlspecialchars($userRole); ?>" data-status="<?php echo $active ? 'active' : 'inactive'; ?>" data-search="<?php echo htmlspecialchars($searchText, ENT_QUOTES); ?>"<?php if ($userRole === 'patient'): ?> data-open-patient="<?php echo (int) $user['id']; ?>" tabindex="0" role="button" aria-label="View <?php echo htmlspecialchars((string) $user['full_name'], ENT_QUOTES); ?> profile"<?php endif; ?>>
+                    <article class="account-row<?php echo $userRole === 'patient' ? ' account-row-patient' : ''; ?>" data-account-row data-account-id="<?php echo (int) $user['id']; ?>" data-role="<?php echo htmlspecialchars($userRole); ?>" data-status="<?php echo $active ? 'active' : 'inactive'; ?>" data-search="<?php echo htmlspecialchars($searchText, ENT_QUOTES); ?>"<?php if ($userRole === 'patient'): ?> data-open-patient="<?php echo (int) $user['id']; ?>" tabindex="0" role="button" aria-label="View <?php echo htmlspecialchars((string) $user['full_name'], ENT_QUOTES); ?> profile"<?php endif; ?>>
                         <div class="account-avatar">
                             <?php if ($photoUrl): ?>
                                 <img src="<?php echo htmlspecialchars($photoUrl); ?>" alt="">
