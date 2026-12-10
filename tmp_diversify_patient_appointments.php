@@ -97,12 +97,14 @@ try {
         } else {
             $notes = $item['notes'];
             $bookingType = $item['booking_type'];
-            $price = (float) $services[(int) $item['service_id']]['opd_price'];
+            $price = $item['service_id'] === null ? 0.00 : (float) $services[(int) $item['service_id']]['opd_price'];
             $serviceUpdate->bind_param('ssdii', $notes, $bookingType, $price, $appointmentId, $item['patient_id']);
             if (!$serviceUpdate->execute() || $serviceUpdate->affected_rows !== 1) throw new RuntimeException('Could not update appointment #' . $appointmentId . '.');
-            $serviceId = (int) $item['service_id'];
-            $insertLine->bind_param('iid', $appointmentId, $serviceId, $price);
-            if (!$insertLine->execute()) throw new RuntimeException('Could not add the service line for appointment #' . $appointmentId . '.');
+            if ($item['service_id'] !== null) {
+                $serviceId = (int) $item['service_id'];
+                $insertLine->bind_param('iid', $appointmentId, $serviceId, $price);
+                if (!$insertLine->execute()) throw new RuntimeException('Could not add the service line for appointment #' . $appointmentId . '.');
+            }
         }
         $queueId = 0;
         foreach ($before as $row) if ((int) $row['appointment_id'] === $appointmentId) $queueId = (int) ($row['queue_id'] ?? 0);
