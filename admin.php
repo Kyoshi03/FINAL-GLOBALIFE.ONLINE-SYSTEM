@@ -3786,15 +3786,24 @@ include 'includes/header.php';
                         <?php
                         $notificationId = (int) ($notification['id'] ?? 0);
                         $notificationType = strtolower((string) ($notification['notification_type'] ?? ''));
+                        $notificationUserId = (int) ($notification['related_user_id'] ?? 0);
                         $notificationTime = strtotime((string) ($notification['display_at'] ?? $notification['created_at'] ?? ''));
                         $notificationDate = $notificationTime ? date('M d, Y g:i A', $notificationTime) : '';
                         $isUnread = empty($notification['read_at']);
                         $statusLabel = str_replace('_', ' ', $notificationType !== '' ? $notificationType : 'admin update');
                         $openUrl = trim((string) ($notification['target_url'] ?? ''));
-                        if ($openUrl === '') {
-                            $openUrl = strpos($notificationType, 'appointment') !== false ? 'admin_view_appointments' : 'admin_accounts';
+                        $isAppointmentNotification = strpos($notificationType, 'appointment') !== false;
+                        $isAccountNotification = !$isAppointmentNotification && (
+                            strpos($notificationType, 'account') !== false ||
+                            strpos($notificationType, 'patient') !== false ||
+                            strpos($notificationType, 'user') !== false
+                        );
+                        if ($isAccountNotification && $notificationUserId > 0) {
+                            $openUrl = 'admin_accounts?highlight=' . $notificationUserId;
+                        } elseif ($openUrl === '') {
+                            $openUrl = $isAppointmentNotification ? 'admin_view_appointments' : 'admin_accounts';
                         }
-                        $openLabel = strpos($notificationType, 'appointment') !== false ? 'Open appointment' : 'Open accounts';
+                        $openLabel = $isAppointmentNotification ? 'Open appointment' : 'Open accounts';
                         ?>
                         <article id="notification-<?php echo $notificationId; ?>" class="admin-notification-card <?php echo $isUnread ? 'unread' : ''; ?>">
                             <span class="admin-notification-icon" aria-hidden="true">

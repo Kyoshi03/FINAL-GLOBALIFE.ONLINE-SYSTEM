@@ -169,6 +169,7 @@ while ($countResult && ($row = $countResult->fetch_assoc())) {
 }
 
 $users = [];
+$highlightUserId = max(0, (int) ($_GET['highlight'] ?? 0));
 $userNameSql = dbUsersNameExpression();
 $result = $conn->query(
     "SELECT id, username, {$userNameSql} AS full_name, first_name, middle_name, last_name, suffix,
@@ -408,6 +409,8 @@ body{background:#f4f8fb;color:#1f343d}
 .account-list-head{display:grid;grid-template-columns:40px minmax(130px,1.2fr) minmax(135px,1fr) 82px 86px 150px;gap:10px;align-items:center;padding:12px 18px;border-bottom:1px solid #e4edf2;background:#f8fcff;color:#5f7280;font-size:.78rem;font-weight:950}
 .account-row{display:grid;grid-template-columns:40px minmax(130px,1.2fr) minmax(135px,1fr) 82px 86px 150px;gap:10px;align-items:center;padding:12px 18px;border-bottom:1px solid #e4edf2}
 .account-row-patient{cursor:pointer;transition:background .15s ease,box-shadow .15s ease}
+.account-row.account-row-highlighted{background:#eaf7ff;box-shadow:inset 4px 0 0 #0f7cc2,0 0 0 2px rgba(15,124,194,.18)}
+.account-row.account-row-highlighted .account-name{color:#005ca8}
 .account-row-patient:hover,.account-row-patient:focus-visible{background:#f3faff;box-shadow:inset 3px 0 0 #0066cc;outline:none}
 .account-row-patient .account-name{color:#0066cc}
 .account-row-patient .account-actions{position:relative;z-index:1}
@@ -619,6 +622,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const status = document.getElementById("accountStatus");
     const empty = document.getElementById("accountNoMatches");
     const rows = Array.from(document.querySelectorAll("[data-account-row]"));
+    const initialHighlightedUserId = <?php echo $highlightUserId; ?>;
     const pageInfo = document.getElementById("accountPageInfo");
     const pagination = document.getElementById("accountPagination");
     const pageSize = 5;
@@ -700,6 +704,21 @@ document.addEventListener("DOMContentLoaded", function () {
     if (role) role.addEventListener("change", filterAccounts);
     if (status) status.addEventListener("change", filterAccounts);
     filterAccounts();
+
+    if (initialHighlightedUserId > 0) {
+        const highlightedRow = rows.find(function (row) {
+            return row.getAttribute("data-account-id") === String(initialHighlightedUserId);
+        });
+        if (highlightedRow) {
+            const highlightedIndex = filteredRows.indexOf(highlightedRow);
+            if (highlightedIndex >= 0) {
+                currentPage = Math.floor(highlightedIndex / pageSize) + 1;
+                renderAccounts();
+                highlightedRow.classList.add("account-row-highlighted");
+                highlightedRow.scrollIntoView({ behavior: "smooth", block: "center" });
+            }
+        }
+    }
 
     const modal = document.getElementById("accountStatusModal");
     const modalTitle = document.getElementById("accountStatusTitle");
@@ -1407,7 +1426,7 @@ include 'includes/header.php';
                         ? (($user['slots'] ?? []) ?: [['day_of_week' => 1, 'time_start' => '09:00:00', 'time_end' => '12:00:00']])
                         : [];
                     ?>
-                    <article class="account-row<?php echo $userRole === 'patient' ? ' account-row-patient' : ''; ?>" data-account-row data-role="<?php echo htmlspecialchars($userRole); ?>" data-status="<?php echo $active ? 'active' : 'inactive'; ?>" data-search="<?php echo htmlspecialchars($searchText, ENT_QUOTES); ?>"<?php if ($userRole === 'patient'): ?> data-open-patient="<?php echo (int) $user['id']; ?>" tabindex="0" role="button" aria-label="View <?php echo htmlspecialchars((string) $user['full_name'], ENT_QUOTES); ?> profile"<?php endif; ?>>
+                    <article class="account-row<?php echo $userRole === 'patient' ? ' account-row-patient' : ''; ?>" data-account-row data-account-id="<?php echo (int) $user['id']; ?>" data-role="<?php echo htmlspecialchars($userRole); ?>" data-status="<?php echo $active ? 'active' : 'inactive'; ?>" data-search="<?php echo htmlspecialchars($searchText, ENT_QUOTES); ?>"<?php if ($userRole === 'patient'): ?> data-open-patient="<?php echo (int) $user['id']; ?>" tabindex="0" role="button" aria-label="View <?php echo htmlspecialchars((string) $user['full_name'], ENT_QUOTES); ?> profile"<?php endif; ?>>
                         <div class="account-avatar">
                             <?php if ($photoUrl): ?>
                                 <img src="<?php echo htmlspecialchars($photoUrl); ?>" alt="">
