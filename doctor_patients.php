@@ -907,17 +907,6 @@ include 'includes/header.php';
         </thead>
         <tbody>
           <?php foreach ($patients as $patient): ?>
-            <?php
-              $rowPatientId = (int) $patient['id'];
-              $rowMedicalRecords = $medicalByPatient[$rowPatientId] ?? [];
-              $rowEditableMedicalRecord = null;
-              foreach ($rowMedicalRecords as $rowMedicalRecord) {
-                  if ((int) ($rowMedicalRecord['author_id'] ?? 0) === $doctorId) {
-                      $rowEditableMedicalRecord = $rowMedicalRecord;
-                      break;
-                  }
-              }
-            ?>
             <tr>
               <td data-label="Patient">
                 <div class="np-patient">
@@ -940,11 +929,7 @@ include 'includes/header.php';
               <td data-label="Action">
                 <div class="np-row-actions">
                   <button class="np-action" type="button" data-open-patient-modal="<?php echo (int) $patient['id']; ?>">View details</button>
-                  <?php if ($rowEditableMedicalRecord): ?>
-                    <a class="np-action primary" href="<?php echo htmlspecialchars(np_edit_note_url((int) $rowEditableMedicalRecord['id'], $rowPatientId, $page, $q)); ?>">Update medical note</a>
-                  <?php else: ?>
-                    <button class="np-action primary" type="button" data-open-medical-modal="<?php echo $rowPatientId; ?>">Add notes</button>
-                  <?php endif; ?>
+                  <button class="np-action primary" type="button" data-open-medical-modal="<?php echo (int) $patient['id']; ?>">Add notes</button>
                 </div>
               </td>
             </tr>
