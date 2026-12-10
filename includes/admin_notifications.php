@@ -10,6 +10,7 @@ function init_admin_notifications(mysqli $conn): void {
         related_appointment_id INT NULL,
         target_url VARCHAR(255) DEFAULT 'admin?notifications=1',
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        event_at DATETIME NULL,
         read_at DATETIME NULL,
         FOREIGN KEY (related_user_id) REFERENCES users(id) ON DELETE SET NULL,
         FOREIGN KEY (related_appointment_id) REFERENCES appointments(id) ON DELETE SET NULL,
@@ -29,6 +30,9 @@ function init_admin_notifications(mysqli $conn): void {
     }
     if (!isset($columns['target_url'])) {
         $conn->query("ALTER TABLE admin_notifications ADD COLUMN target_url VARCHAR(255) DEFAULT 'admin?notifications=1' AFTER related_appointment_id");
+    }
+    if (!isset($columns['event_at'])) {
+        $conn->query("ALTER TABLE admin_notifications ADD COLUMN event_at DATETIME NULL AFTER created_at");
     }
 }
 
@@ -157,9 +161,10 @@ function fetch_admin_notifications(mysqli $conn, int $limit = 8): array {
     init_admin_notifications($conn);
     $limit = max(1, min(50, $limit));
     $result = $conn->query(
-        "SELECT id, notification_type, title, message, related_user_id, related_appointment_id, target_url, created_at, read_at
+        "SELECT id, notification_type, title, message, related_user_id, related_appointment_id, target_url, created_at, event_at,
+                COALESCE(event_at, created_at) AS display_at, read_at
          FROM admin_notifications
-         ORDER BY created_at DESC, id DESC
+         ORDER BY COALESCE(event_at, created_at) DESC, id DESC
          LIMIT {$limit}"
     );
     return $result ? $result->fetch_all(MYSQLI_ASSOC) : [];

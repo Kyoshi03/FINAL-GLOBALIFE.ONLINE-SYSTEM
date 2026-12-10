@@ -3786,7 +3786,7 @@ include 'includes/header.php';
                         <?php
                         $notificationId = (int) ($notification['id'] ?? 0);
                         $notificationType = strtolower((string) ($notification['notification_type'] ?? ''));
-                        $notificationTime = strtotime((string) ($notification['created_at'] ?? ''));
+                        $notificationTime = strtotime((string) ($notification['display_at'] ?? $notification['created_at'] ?? ''));
                         $notificationDate = $notificationTime ? date('M d, Y g:i A', $notificationTime) : '';
                         $isUnread = empty($notification['read_at']);
                         $statusLabel = str_replace('_', ' ', $notificationType !== '' ? $notificationType : 'admin update');

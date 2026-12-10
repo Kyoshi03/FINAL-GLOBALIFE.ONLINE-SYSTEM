@@ -3159,7 +3159,7 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
                                         $notificationUrl = preg_replace('/\.php(?=[?#]|$)/i', '', $notificationUrl);
                                     }
                                     $notificationUnread = empty($notification['read_at']);
-                                    $notificationTimestamp = strtotime((string) ($notification['created_at'] ?? ''));
+                                    $notificationTimestamp = strtotime((string) ($notification['display_at'] ?? $notification['created_at'] ?? ''));
                                     $notificationTime = $notificationTimestamp ? date('M j, g:i A', $notificationTimestamp) : '';
                                     $iconPath = 'M8 2v4M16 2v4M3 10h18 M5 4h14a2 2 0 0 1 2 2v14H3V6a2 2 0 0 1 2-2z';
                                     if (strpos($notificationType, 'account') !== false || strpos($notificationType, 'user') !== false || strpos($notificationType, 'patient') !== false) {
