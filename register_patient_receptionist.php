@@ -991,6 +991,11 @@ $additionalStyles = '
     .qr-modal-overlay.active {
         display: grid;
     }
+    body.qr-modal-open > #mainHeader,
+    body.qr-modal-open > .patient-app-topbar {
+        visibility: hidden !important;
+        pointer-events: none !important;
+    }
     .qr-modal {
         width: min(430px, 100%);
         box-sizing: border-box;
@@ -1676,6 +1681,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!walkInQrModal) return;
         walkInQrModal.classList.add('active');
         walkInQrModal.setAttribute('aria-hidden', 'false');
+        document.body.classList.add('qr-modal-open');
         document.body.style.overflow = 'hidden';
         if (closeWalkInQr) closeWalkInQr.focus();
     }
@@ -1684,6 +1690,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!walkInQrModal) return;
         walkInQrModal.classList.remove('active');
         walkInQrModal.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('qr-modal-open');
         document.body.style.overflow = '';
         if (openWalkInQr) openWalkInQr.focus();
     }
