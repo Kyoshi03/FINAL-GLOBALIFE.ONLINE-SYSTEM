@@ -991,7 +991,6 @@ $additionalStyles = '
     .qr-modal-overlay.active {
         display: grid;
     }
-    body.qr-modal-open > #mainHeader,
     body.qr-modal-open > .patient-app-topbar {
         visibility: hidden !important;
         pointer-events: none !important;
