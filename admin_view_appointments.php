@@ -2816,7 +2816,10 @@ include __DIR__ . '/includes/header.php';
         });
         pagination.appendChild(prev);
 
-        for (var page = 1; page <= totalPages; page++) {
+        var visiblePageCount = Math.min(3, totalPages);
+        var firstVisiblePage = Math.max(1, Math.min(currentPage - 1, totalPages - visiblePageCount + 1));
+        var lastVisiblePage = firstVisiblePage + visiblePageCount - 1;
+        for (var page = firstVisiblePage; page <= lastVisiblePage; page++) {
             var button = document.createElement('button');
             button.type = 'button';
             button.className = 'appointment-page-btn' + (page === currentPage ? ' active' : '');
