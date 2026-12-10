@@ -105,16 +105,29 @@ function doctor_clinical_update_medical(mysqli $conn, int $recordId, int $patien
         return ['ok' => false, 'error' => 'Please enter medical note details.'];
     }
 
-    $accessStmt = $conn->prepare('SELECT id FROM medical_records WHERE id = ? AND patient_id = ? AND author_id = ? LIMIT 1');
+    $accessStmt = $conn->prepare('SELECT id, temperature, weight, notes, content FROM medical_records WHERE id = ? AND patient_id = ? AND author_id = ? LIMIT 1');
     if (!$accessStmt) {
         return ['ok' => false, 'error' => 'Could not verify the medical note.'];
     }
     $accessStmt->bind_param('iii', $recordId, $patientId, $authorId);
     $accessStmt->execute();
-    $canEdit = $accessStmt->get_result()->num_rows > 0;
+    $currentRecord = $accessStmt->get_result()->fetch_assoc();
+    $canEdit = (bool) $currentRecord;
     $accessStmt->close();
     if (!$canEdit) {
         return ['ok' => false, 'error' => 'You can only edit your own medical notes for this patient.'];
+    }
+
+    $currentNotes = trim((string) ($currentRecord['notes'] ?? ''));
+    if ($currentNotes === '') {
+        $currentNotes = trim((string) ($currentRecord['content'] ?? ''));
+    }
+    if (
+        trim((string) ($currentRecord['temperature'] ?? '')) === $temperature
+        && trim((string) ($currentRecord['weight'] ?? '')) === $weight
+        && $currentNotes === $notes
+    ) {
+        return ['ok' => false, 'code' => 'no_changes', 'error' => 'No changes were made.'];
     }
 
     $stmt = $conn->prepare('UPDATE medical_records SET content = ?, temperature = ?, weight = ?, notes = ?, updated_at = NOW() WHERE id = ? AND patient_id = ? AND author_id = ?');

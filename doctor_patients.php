@@ -123,6 +123,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['doctor_patient_action'] ??
                 $feedbackType = 'success';
                 $openMedicalRecordId = 0;
                 $clinicalForm = [];
+            } elseif (($result['code'] ?? '') === 'no_changes') {
+                $message = 'No changes were made.';
+                $feedbackType = 'info';
             } else {
                 $error = $result['error'] ?? 'Failed to update medical note.';
                 $feedbackType = 'error';
@@ -155,7 +158,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['doctor_patient_action'] ??
 
         np_send_json([
             'ok' => false,
-            'error' => $error !== '' ? $error : ($message !== '' ? $message : 'Failed to update medical note.'),
+            'type' => $feedbackType === 'info' ? 'info' : 'error',
+            'message' => $error !== '' ? $error : ($message !== '' ? $message : 'Failed to update medical note.'),
         ]);
     }
 }
@@ -385,6 +389,7 @@ body{background:linear-gradient(135deg,#f5fbff 0%,#eaf7fb 100%);min-height:100vh
 .np-feedback-card{width:min(420px,100%);padding:28px 24px 24px;border:1px solid #d8e7f0;border-radius:8px;background:#fff;box-shadow:0 24px 70px rgba(7,59,76,.25);text-align:center}
 .np-feedback-icon{display:grid;place-items:center;width:58px;height:58px;margin:0 auto 14px;border-radius:50%;background:#e8f8ef;color:#08723d;font-size:2rem;font-weight:950}
 .np-feedback-icon.info{background:#edf7ff;color:#0077b6}
+.np-feedback-icon.error{background:#fff1f1;color:#b4232a}
 .np-feedback-card h3{margin:0 0 8px;color:#09233f;font-size:1.25rem}
 .np-feedback-card p{margin:0 0 20px;color:#607889;line-height:1.5}
 .np-feedback-card button{min-width:100px}
@@ -551,6 +556,41 @@ document.addEventListener("DOMContentLoaded", function () {
     feedback.hidden = false;
   }
 
+  function showFeedbackModal(title, message, type) {
+    var overlay = document.createElement("div");
+    overlay.className = "np-feedback-modal";
+    overlay.setAttribute("role", "dialog");
+    overlay.setAttribute("aria-modal", "true");
+    overlay.setAttribute("aria-labelledby", "medicalFeedbackTitle");
+
+    var card = document.createElement("div");
+    card.className = "np-feedback-card";
+    var icon = document.createElement("span");
+    icon.className = "np-feedback-icon " + (type === "info" ? "info" : type === "error" ? "error" : "");
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = type === "success" ? "✓" : type === "info" ? "i" : "!";
+    var heading = document.createElement("h3");
+    heading.id = "medicalFeedbackTitle";
+    heading.textContent = title;
+    var text = document.createElement("p");
+    text.textContent = message;
+    var closeButton = document.createElement("button");
+    closeButton.className = "np-btn";
+    closeButton.type = "button";
+    closeButton.textContent = "OK";
+    closeButton.addEventListener("click", function () { overlay.remove(); });
+    overlay.addEventListener("click", function (event) {
+      if (event.target === overlay) overlay.remove();
+    });
+    card.appendChild(icon);
+    card.appendChild(heading);
+    card.appendChild(text);
+    card.appendChild(closeButton);
+    overlay.appendChild(card);
+    document.body.appendChild(overlay);
+    closeButton.focus();
+  }
+
   function prepareAddMedicalForm(patientId) {
     var modal = document.getElementById("medical-modal-" + patientId);
     var form = getMedicalForm(modal);
@@ -703,13 +743,16 @@ document.addEventListener("DOMContentLoaded", function () {
         return response.json();
       }).then(function (payload) {
         if (!payload || !payload.ok || !payload.record) {
-          showMedicalFeedback(modal, payload && payload.error ? payload.error : "Failed to update medical note.");
+          var message = payload && (payload.message || payload.error) ? (payload.message || payload.error) : "Failed to update medical note.";
+          var type = payload && payload.type === "info" ? "info" : "error";
+          showFeedbackModal(type === "info" ? "No changes made" : "Update failed", message, type);
           return;
         }
         updateMedicalNoteCard(payload.record);
         closeMedicalAndReturn(modal);
+        showFeedbackModal("Success", payload.message || "Medical note updated successfully.", "success");
       }).catch(function () {
-        showMedicalFeedback(modal, "Unable to update the medical note. Please try again.");
+        showFeedbackModal("Update failed", "Unable to update the medical note. Please try again.", "error");
       }).finally(function () {
         if (submit) submit.disabled = false;
       });
