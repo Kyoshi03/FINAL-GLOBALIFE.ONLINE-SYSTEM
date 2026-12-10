@@ -36,10 +36,6 @@ function init_doctor_schema_and_accounts(mysqli $conn): void {
         INDEX idx_user_day (user_id, day_of_week)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 
-    $conn->query("CREATE TABLE IF NOT EXISTS system_seed_state (
-        seed_key VARCHAR(100) PRIMARY KEY,
-        completed_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
 }
 
 function normalize_booking_time(string $t): string {
