@@ -3130,14 +3130,6 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v3M16 3v3M5 8h14M6 5h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/><path d="M8 12h3M13 12h3M8 16h3M13 16h3"/></svg>
                     </a>
                 <?php endif; ?>
-                <?php if ($topbarRole === 'admin'): ?>
-                <a href="<?php echo htmlspecialchars($topbarNotificationsHref); ?>" class="patient-round-btn topbar-notifications-link" aria-label="Open notifications" title="Notifications">
-                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
-                    <?php if ($headerPatientUnreadNotifications > 0): ?>
-                        <span class="patient-notification-dot" aria-label="<?php echo htmlspecialchars((string) $headerPatientUnreadNotifications); ?> unread notifications"><?php echo htmlspecialchars((string) min($headerPatientUnreadNotifications, 9)); ?></span>
-                    <?php endif; ?>
-                </a>
-                <?php else: ?>
                 <div class="patient-notification-wrap<?php echo $headerPatientUnreadNotifications > 0 ? ' has-unread' : ''; ?>" data-notification-menu>
                     <button type="button" class="patient-round-btn" aria-label="Open notifications" aria-haspopup="true" aria-expanded="false" data-notification-menu-button data-has-unread="<?php echo $headerPatientUnreadNotifications > 0 ? '1' : '0'; ?>" data-mark-read-url="<?php echo htmlspecialchars($topbarMarkNotificationsUrl); ?>">
                         <svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>
@@ -3207,7 +3199,6 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
                         </div>
                     </div>
                 </div>
-                <?php endif; ?>
                 <div class="patient-topbar-menu-wrap" data-profile-menu>
                     <button type="button" class="patient-profile-trigger" aria-label="Open account menu" aria-haspopup="true" aria-expanded="false" data-profile-menu-button>
                         <span class="patient-chip-avatar">
