@@ -9,10 +9,10 @@ require_once __DIR__ . '/includes/clinic_info.php';
 
 $pageTitle = 'Queue History | Globalife Medical Laboratory & Polyclinic';
 $today = date('Y-m-d');
-$dateRange = strtolower(trim((string) ($_GET['date_range'] ?? 'today')));
+$dateRange = strtolower(trim((string) ($_GET['date_range'] ?? 'all')));
 $allowedDateRanges = ['all', 'today', 'yesterday', 'past_3_days', 'past_7_days', 'past_2_weeks', 'past_30_days', 'custom'];
 if (!in_array($dateRange, $allowedDateRanges, true)) {
-    $dateRange = 'today';
+    $dateRange = 'all';
 }
 
 function queue_history_valid_date(string $date): bool {
@@ -187,7 +187,7 @@ function queue_history_init_schema(mysqli $conn): void {
 
 function queue_history_url(array $overrides = []): string {
     $params = array_merge([
-        'date_range' => $_GET['date_range'] ?? 'today',
+        'date_range' => $_GET['date_range'] ?? 'all',
         'date_from' => $_GET['date_from'] ?? '',
         'date_to' => $_GET['date_to'] ?? '',
         'search' => $_GET['search'] ?? '',
