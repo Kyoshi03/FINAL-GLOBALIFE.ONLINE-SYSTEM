@@ -52,6 +52,17 @@ function np_doctor_can_access_patient(mysqli $conn, int $doctorId, int $patientI
     return $ok;
 }
 
+function np_is_ajax_request(): bool {
+    return ($_POST['ajax'] ?? '') === '1'
+        || stripos((string) ($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json') !== false;
+}
+
+function np_send_json(array $payload): void {
+    header('Content-Type: application/json; charset=UTF-8');
+    echo json_encode($payload, JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['doctor_patient_action'] ?? '') === 'add_medical') {
     $patientId = (int) ($_POST['patient_id'] ?? 0);
     $openMedicalPatientId = $patientId;
@@ -117,6 +128,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['doctor_patient_action'] ??
                 $feedbackType = 'error';
             }
         }
+    }
+
+    if (np_is_ajax_request()) {
+        if ($message === 'Medical note updated successfully.') {
+            $updatedRecord = doctor_clinical_fetch_medical($conn, $recordId, $doctorId);
+            if (!$updatedRecord) {
+                np_send_json(['ok' => false, 'error' => 'The medical note was updated, but it could not be loaded again.']);
+            }
+
+            np_send_json([
+                'ok' => true,
+                'message' => $message,
+                'record' => [
+                    'id' => (int) ($updatedRecord['id'] ?? $recordId),
+                    'title' => (string) ($updatedRecord['title'] ?? 'Medical note'),
+                    'temperature' => (string) ($updatedRecord['temperature'] ?? ''),
+                    'weight' => (string) ($updatedRecord['weight'] ?? ''),
+                    'notes' => (string) ($updatedRecord['notes'] ?? $updatedRecord['content'] ?? ''),
+                    'created_at' => (string) ($updatedRecord['created_at'] ?? ''),
+                    'updated_at' => (string) ($updatedRecord['updated_at'] ?? ''),
+                    'author_name' => (string) ($updatedRecord['author_name'] ?? 'Doctor'),
+                ],
+            ]);
+        }
+
+        np_send_json([
+            'ok' => false,
+            'error' => $error !== '' ? $error : ($message !== '' ? $message : 'Failed to update medical note.'),
+        ]);
     }
 }
 
@@ -419,6 +459,9 @@ body{background:linear-gradient(135deg,#f5fbff 0%,#eaf7fb 100%);min-height:100vh
 .np-note-form.standalone{border:0;background:#fff;padding:0}
 .np-note-form h4{margin:0 0 12px;color:#09233f}
 .np-note-form .clinical-form-grid{margin-bottom:12px}
+.np-note-form-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.np-note-form-actions .np-btn.secondary{background:#fff;color:#0077b6}
+.np-note-form-feedback{margin:0 0 14px;padding:12px 14px;border:1px solid #ffd3d6;border-radius:8px;background:#fff1f1;color:#b4232a;font-weight:800}
 @media(max-width:920px){.np-summary,.np-details-grid{grid-template-columns:1fr}}
 @media(max-width:820px){
   .np-title{display:block}
@@ -434,28 +477,158 @@ body{background:linear-gradient(135deg,#f5fbff 0%,#eaf7fb 100%);min-height:100vh
 
 $additionalScripts = '
 document.addEventListener("DOMContentLoaded", function () {
+  var returnPatientModalId = null;
+
   function closeModal(modal) {
     if (!modal) return;
     modal.classList.remove("is-open");
     modal.setAttribute("aria-hidden", "true");
   }
 
-  function openPatientModal(patientId) {
+  function closeOtherModals(exceptModal) {
+    document.querySelectorAll(".np-modal.is-open").forEach(function (modal) {
+      if (modal !== exceptModal) closeModal(modal);
+    });
+  }
+
+  function openPatientModal(patientId, keepReturnTarget) {
     var modal = document.getElementById("patient-modal-" + patientId);
     if (!modal) return;
+    closeOtherModals(modal);
+    if (!keepReturnTarget) returnPatientModalId = null;
     modal.classList.add("is-open");
     modal.setAttribute("aria-hidden", "false");
     var closeButton = modal.querySelector("[data-close-patient-modal]");
     if (closeButton) closeButton.focus();
   }
 
-  function openMedicalModal(patientId) {
+  function openMedicalModal(patientId, previousPatientModalId) {
     var modal = document.getElementById("medical-modal-" + patientId);
     if (!modal) return;
+    closeOtherModals(modal);
+    returnPatientModalId = previousPatientModalId || null;
     modal.classList.add("is-open");
     modal.setAttribute("aria-hidden", "false");
     var closeButton = modal.querySelector("[data-close-medical-modal]");
     if (closeButton) closeButton.focus();
+  }
+
+  function returnToPatientModal() {
+    var previousModalId = returnPatientModalId;
+    returnPatientModalId = null;
+    if (!previousModalId) return;
+    var patientId = previousModalId.replace("patient-modal-", "");
+    openPatientModal(patientId, true);
+  }
+
+  function getMedicalForm(modal) {
+    return modal ? modal.querySelector("form.np-note-form") : null;
+  }
+
+  function setMedicalHiddenField(form, name, value) {
+    var field = form.querySelector("[name=\"" + name + "\"]");
+    if (!field) {
+      field = document.createElement("input");
+      field.type = "hidden";
+      field.name = name;
+      form.appendChild(field);
+    }
+    field.value = value;
+    return field;
+  }
+
+  function clearMedicalFeedback(modal) {
+    var feedback = modal ? modal.querySelector("[data-medical-form-feedback]") : null;
+    if (!feedback) return;
+    feedback.hidden = true;
+    feedback.textContent = "";
+  }
+
+  function showMedicalFeedback(modal, message) {
+    var feedback = modal ? modal.querySelector("[data-medical-form-feedback]") : null;
+    if (!feedback) return;
+    feedback.textContent = message;
+    feedback.hidden = false;
+  }
+
+  function prepareAddMedicalForm(patientId) {
+    var modal = document.getElementById("medical-modal-" + patientId);
+    var form = getMedicalForm(modal);
+    if (!modal || !form) return;
+    var action = form.querySelector("[name=doctor_patient_action]");
+    if (action) action.value = "add_medical";
+    var recordId = form.querySelector("[name=record_id]");
+    if (recordId) recordId.remove();
+    var temperature = form.querySelector("[name=temperature]");
+    var weight = form.querySelector("[name=weight]");
+    var notes = form.querySelector("[name=notes]");
+    if (temperature) temperature.value = "";
+    if (weight) weight.value = "";
+    if (notes) notes.value = "";
+    var title = modal.querySelector(".np-modal-head h2");
+    var submit = form.querySelector("button[type=submit]");
+    if (title) title.textContent = "Add Medical Note";
+    if (submit) submit.textContent = "Save medical note";
+    clearMedicalFeedback(modal);
+  }
+
+  function prepareEditMedicalForm(button) {
+    var patientId = button.getAttribute("data-edit-medical-patient");
+    var recordId = button.getAttribute("data-edit-medical-record");
+    var modal = document.getElementById("medical-modal-" + patientId);
+    var form = getMedicalForm(modal);
+    if (!modal || !form) return;
+    var action = form.querySelector("[name=doctor_patient_action]");
+    if (action) action.value = "edit_medical";
+    setMedicalHiddenField(form, "record_id", recordId);
+    var temperature = form.querySelector("[name=temperature]");
+    var weight = form.querySelector("[name=weight]");
+    var notes = form.querySelector("[name=notes]");
+    if (temperature) temperature.value = button.getAttribute("data-medical-temperature") || "";
+    if (weight) weight.value = button.getAttribute("data-medical-weight") || "";
+    if (notes) notes.value = button.getAttribute("data-medical-notes") || "";
+    var title = modal.querySelector(".np-modal-head h2");
+    var submit = form.querySelector("button[type=submit]");
+    if (title) title.textContent = "Edit Medical Note";
+    if (submit) submit.textContent = "Update medical note";
+    clearMedicalFeedback(modal);
+  }
+
+  function formatMedicalDate(value) {
+    if (!value) return "Not recorded";
+    var date = new Date(String(value).replace(" ", "T"));
+    if (isNaN(date.getTime())) return String(value);
+    return date.toLocaleString(undefined, {month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit"});
+  }
+
+  function updateMedicalNoteCard(record) {
+    var card = null;
+    document.querySelectorAll("[data-medical-record-card]").forEach(function (candidate) {
+      if (candidate.getAttribute("data-medical-record-card") === String(record.id)) card = candidate;
+    });
+    if (!card) return;
+    var title = card.querySelector("strong");
+    var meta = card.querySelector("[data-medical-meta]");
+    var temperature = card.querySelector("[data-medical-field=temperature]");
+    var weight = card.querySelector("[data-medical-field=weight]");
+    var notes = card.querySelector("[data-medical-field=notes]");
+    if (title) title.textContent = record.title || "Medical note";
+    if (meta) {
+      meta.textContent = (record.author_name || "Doctor")
+        + " · Created " + formatMedicalDate(record.created_at)
+        + " · " + (record.updated_at ? "Last updated " + formatMedicalDate(record.updated_at) : "Not edited yet");
+    }
+    if (temperature) temperature.textContent = record.temperature || "Not recorded";
+    if (weight) weight.textContent = record.weight || "Not recorded";
+    if (notes) {
+      notes.textContent = record.notes || "Not recorded";
+      notes.style.whiteSpace = "pre-line";
+    }
+  }
+
+  function closeMedicalAndReturn(modal) {
+    closeModal(modal);
+    returnToPatientModal();
   }
 
   document.querySelectorAll("[data-open-patient-modal]").forEach(function (button) {
@@ -466,7 +639,18 @@ document.addEventListener("DOMContentLoaded", function () {
 
   document.querySelectorAll("[data-open-medical-modal]").forEach(function (button) {
     button.addEventListener("click", function () {
-      openMedicalModal(button.getAttribute("data-open-medical-modal"));
+      var patientId = button.getAttribute("data-open-medical-modal");
+      prepareAddMedicalForm(patientId);
+      openMedicalModal(patientId, null);
+    });
+  });
+
+  document.querySelectorAll("[data-edit-medical-record]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var patientModal = button.closest(".np-modal");
+      var patientId = button.getAttribute("data-edit-medical-patient");
+      prepareEditMedicalForm(button);
+      openMedicalModal(patientId, patientModal ? patientModal.id : null);
     });
   });
 
@@ -478,7 +662,57 @@ document.addEventListener("DOMContentLoaded", function () {
 
   document.querySelectorAll("[data-close-medical-modal]").forEach(function (button) {
     button.addEventListener("click", function () {
-      closeModal(button.closest(".np-modal"));
+      var modal = button.closest(".np-modal");
+      var form = getMedicalForm(modal);
+      var action = form ? form.querySelector("[name=doctor_patient_action]") : null;
+      if (action && action.value === "edit_medical" && returnPatientModalId) {
+        closeMedicalAndReturn(modal);
+      } else {
+        closeModal(modal);
+      }
+    });
+  });
+
+  document.querySelectorAll("[data-cancel-medical-edit]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      var modal = button.closest(".np-modal");
+      if (returnPatientModalId) {
+        closeMedicalAndReturn(modal);
+      } else {
+        closeModal(modal);
+      }
+    });
+  });
+
+  document.querySelectorAll("form.np-note-form").forEach(function (form) {
+    form.addEventListener("submit", function (event) {
+      var action = form.querySelector("[name=doctor_patient_action]");
+      if (!action || action.value !== "edit_medical") return;
+      event.preventDefault();
+      var modal = form.closest(".np-modal");
+      var submit = form.querySelector("button[type=submit]");
+      var body = new FormData(form);
+      body.set("ajax", "1");
+      clearMedicalFeedback(modal);
+      if (submit) submit.disabled = true;
+      fetch(window.location.href, {
+        method: "POST",
+        body: body,
+        headers: {"Accept": "application/json", "X-Requested-With": "XMLHttpRequest"}
+      }).then(function (response) {
+        return response.json();
+      }).then(function (payload) {
+        if (!payload || !payload.ok || !payload.record) {
+          showMedicalFeedback(modal, payload && payload.error ? payload.error : "Failed to update medical note.");
+          return;
+        }
+        updateMedicalNoteCard(payload.record);
+        closeMedicalAndReturn(modal);
+      }).catch(function () {
+        showMedicalFeedback(modal, "Unable to update the medical note. Please try again.");
+      }).finally(function () {
+        if (submit) submit.disabled = false;
+      });
     });
   });
 
@@ -525,13 +759,24 @@ document.addEventListener("DOMContentLoaded", function () {
 
   document.querySelectorAll(".np-modal").forEach(function (modal) {
     modal.addEventListener("click", function (event) {
-      if (event.target === modal) closeModal(modal);
+      if (event.target !== modal) return;
+      if (modal.classList.contains("np-medical-modal") && returnPatientModalId) {
+        closeMedicalAndReturn(modal);
+      } else {
+        closeModal(modal);
+      }
     });
   });
 
   document.addEventListener("keydown", function (event) {
     if (event.key === "Escape") {
-      document.querySelectorAll(".np-modal.is-open").forEach(closeModal);
+      document.querySelectorAll(".np-modal.is-open").forEach(function (modal) {
+        if (modal.classList.contains("np-medical-modal") && returnPatientModalId) {
+          closeMedicalAndReturn(modal);
+        } else {
+          closeModal(modal);
+        }
+      });
     }
   });
 
@@ -542,7 +787,9 @@ document.addEventListener("DOMContentLoaded", function () {
 
   var selectedMedicalPatientId = "' . (int) $openMedicalPatientId . '";
   if (selectedMedicalPatientId !== "0") {
-    openMedicalModal(selectedMedicalPatientId);
+    var selectedMedicalModal = document.getElementById("medical-modal-" + selectedMedicalPatientId);
+    var selectedReturnPatientId = selectedMedicalModal ? selectedMedicalModal.getAttribute("data-return-patient") : "";
+    openMedicalModal(selectedMedicalPatientId, selectedReturnPatientId ? "patient-modal-" + selectedReturnPatientId : null);
   }
 
   var feedbackModal = document.getElementById("doctorPatientFeedbackModal");
@@ -759,19 +1006,28 @@ include 'includes/header.php';
                       $recordCreatedAt = (string) ($record['created_at'] ?? '');
                       $recordUpdatedAt = trim((string) ($record['updated_at'] ?? ''));
                     ?>
-                    <article class="np-note-card">
+                    <article class="np-note-card" data-medical-record-card="<?php echo (int) $record['id']; ?>">
                       <strong><?php echo htmlspecialchars((string) ($record['title'] ?? 'Medical note')); ?></strong>
-                      <small>
+                      <small data-medical-meta>
                         <?php echo htmlspecialchars((string) ($record['author_name'] ?? 'Doctor')); ?>
                         &middot; Created <?php echo htmlspecialchars(np_datetime_label($recordCreatedAt)); ?>
                         &middot; <?php echo $recordUpdatedAt !== '' ? 'Last updated ' . htmlspecialchars(np_datetime_label($recordUpdatedAt)) : 'Not edited yet'; ?>
                       </small>
-                      <div class="np-note-line"><b>Temperature</b><span><?php echo htmlspecialchars(trim((string) ($record['temperature'] ?? '')) !== '' ? (string) $record['temperature'] : 'Not recorded'); ?></span></div>
-                      <div class="np-note-line"><b>Weight</b><span><?php echo htmlspecialchars(trim((string) ($record['weight'] ?? '')) !== '' ? (string) $record['weight'] : 'Not recorded'); ?></span></div>
-                      <div class="np-note-line"><b>Notes</b><span><?php echo nl2br(htmlspecialchars(trim((string) ($record['notes'] ?? $record['content'] ?? '')) !== '' ? (string) ($record['notes'] ?? $record['content'] ?? '') : 'Not recorded')); ?></span></div>
+                      <div class="np-note-line"><b>Temperature</b><span data-medical-field="temperature"><?php echo htmlspecialchars(trim((string) ($record['temperature'] ?? '')) !== '' ? (string) $record['temperature'] : 'Not recorded'); ?></span></div>
+                      <div class="np-note-line"><b>Weight</b><span data-medical-field="weight"><?php echo htmlspecialchars(trim((string) ($record['weight'] ?? '')) !== '' ? (string) $record['weight'] : 'Not recorded'); ?></span></div>
+                      <div class="np-note-line"><b>Notes</b><span data-medical-field="notes"><?php echo nl2br(htmlspecialchars(trim((string) ($record['notes'] ?? $record['content'] ?? '')) !== '' ? (string) ($record['notes'] ?? $record['content'] ?? '') : 'Not recorded')); ?></span></div>
                       <div class="np-note-actions">
                         <?php if ((int) ($record['author_id'] ?? 0) === $doctorId): ?>
-                          <a class="np-note-export primary" href="<?php echo htmlspecialchars(np_edit_note_url((int) $record['id'], $patientId, $page, $q)); ?>">Edit</a>
+                          <?php $recordNotes = (string) ($record['notes'] ?? $record['content'] ?? ''); ?>
+                          <button
+                            class="np-note-export primary"
+                            type="button"
+                            data-edit-medical-record="<?php echo (int) $record['id']; ?>"
+                            data-edit-medical-patient="<?php echo $patientId; ?>"
+                            data-medical-temperature="<?php echo htmlspecialchars((string) ($record['temperature'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>"
+                            data-medical-weight="<?php echo htmlspecialchars((string) ($record['weight'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>"
+                            data-medical-notes="<?php echo htmlspecialchars($recordNotes, ENT_QUOTES, 'UTF-8'); ?>"
+                          >Edit</button>
                         <?php endif; ?>
                         <button class="np-note-export" type="button" data-print-medical="doctor_export?type=medical&amp;id=<?php echo (int) $record['id']; ?>&amp;action=print&amp;embedded=1">Print</button>
                         <a class="np-note-export" href="doctor_export?type=medical&amp;id=<?php echo (int) $record['id']; ?>&amp;action=download">Download</a>
@@ -787,7 +1043,7 @@ include 'includes/header.php';
       </div>
     </section>
 
-    <section class="np-modal np-medical-modal" id="medical-modal-<?php echo $patientId; ?>" aria-hidden="true">
+    <section class="np-modal np-medical-modal" id="medical-modal-<?php echo $patientId; ?>" aria-hidden="true" data-return-patient="<?php echo ($openMedicalRecordId > 0 && $formPatientId === $patientId) ? $patientId : ''; ?>">
       <?php $editingThisMedicalRecord = $openMedicalRecordId > 0 && $formPatientId === $patientId; ?>
       <div class="np-modal-card" role="dialog" aria-modal="true" aria-labelledby="medical-title-<?php echo $patientId; ?>">
         <div class="np-modal-head">
@@ -801,6 +1057,7 @@ include 'includes/header.php';
           <button class="np-close" type="button" data-close-medical-modal aria-label="Close">&times;</button>
         </div>
         <div class="np-modal-body">
+          <div class="np-note-form-feedback" data-medical-form-feedback hidden role="alert"></div>
           <form class="np-note-form standalone" method="post">
             <input type="hidden" name="doctor_patient_action" value="<?php echo $editingThisMedicalRecord ? 'edit_medical' : 'add_medical'; ?>">
             <input type="hidden" name="patient_id" value="<?php echo $patientId; ?>">
@@ -813,7 +1070,10 @@ include 'includes/header.php';
             <?php $clinicalFormForPatient = $formPatientId === $patientId ? $clinicalForm : []; $clinicalFormBeforePatientForm = $clinicalForm; $clinicalForm = $clinicalFormForPatient; ?>
             <?php require __DIR__ . '/includes/doctor_medical_form.inc.php'; ?>
             <?php $clinicalForm = $clinicalFormBeforePatientForm; ?>
-            <button class="np-btn" type="submit"><?php echo $editingThisMedicalRecord ? 'Update medical note' : 'Save medical note'; ?></button>
+            <div class="np-note-form-actions">
+              <button class="np-btn" type="submit"><?php echo $editingThisMedicalRecord ? 'Update medical note' : 'Save medical note'; ?></button>
+              <button class="np-btn secondary" type="button" data-cancel-medical-edit>Cancel</button>
+            </div>
           </form>
         </div>
       </div>
