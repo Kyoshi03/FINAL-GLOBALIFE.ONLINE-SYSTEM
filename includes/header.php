@@ -3220,12 +3220,6 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
                                 <span>Change Password</span>
                             </a>
                         <?php endif; ?>
-                        <?php if ($topbarRole !== 'patient'): ?>
-                            <a href="<?php echo htmlspecialchars($topbarNotificationsHref); ?>" role="menuitem">
-                                <span class="profile-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 7h18s-3 0-3-7"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span>
-                                <span>Notifications</span>
-                            </a>
-                        <?php endif; ?>
                         <form action="logout" method="post" class="logout-form profile-menu-form">
                             <button type="submit" class="profile-menu-logout" role="menuitem">
                                 <span class="profile-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg></span>
