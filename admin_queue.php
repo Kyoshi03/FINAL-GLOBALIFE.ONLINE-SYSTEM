@@ -359,14 +359,16 @@ function queue_priority_update(mysqli $conn, string $date, string $type, int $co
 
 function queue_priority_find_candidate(mysqli $conn, string $date, string $type, bool $freshOnly): ?array {
     $freshClause = $freshOnly ? ' AND time_called IS NULL' : '';
-    $stmt = $conn->prepare("SELECT id, queue_type, queue_number, priority_type
-        FROM clinic_queue
-        WHERE queue_date = ?
-          AND queue_type = ?
-          AND status = 'waiting'{$freshClause}
-        ORDER BY CASE WHEN TRIM(COALESCE(priority_type, '')) = '' THEN 1 ELSE 0 END ASC,
-                 time_added ASC,
-                 id ASC
+    $stmt = $conn->prepare("SELECT q.id, q.queue_type, q.queue_number, q.priority_type
+        FROM clinic_queue q
+        LEFT JOIN appointments linked_appointment ON linked_appointment.id = q.appointment_id
+        WHERE q.queue_date = ?
+          AND q.queue_type = ?
+          AND q.status = 'waiting'
+          AND (q.queue_type = 'walk_in' OR linked_appointment.status = 'confirmed'){$freshClause}
+        ORDER BY CASE WHEN TRIM(COALESCE(q.priority_type, '')) = '' THEN 1 ELSE 0 END ASC,
+                 q.time_added ASC,
+                 q.id ASC
         LIMIT 1");
     $stmt->bind_param('ss', $date, $type);
     $stmt->execute();
@@ -644,10 +646,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['queue_action'])) {
             $priorityType = queue_priority_storage($priorityTypes);
         }
 
+        $onlineAppointmentValid = true;
+        if ($queueType === 'online') {
+            $onlineAppointmentValid = false;
+            if ($appointmentId > 0) {
+                $appointmentCheck = $conn->prepare("SELECT patient_id, status
+                    FROM appointments
+                    WHERE id = ?
+                    LIMIT 1");
+                if ($appointmentCheck) {
+                    $appointmentCheck->bind_param('i', $appointmentId);
+                    $appointmentCheck->execute();
+                    $appointmentRow = $appointmentCheck->get_result()->fetch_assoc() ?: null;
+                    $appointmentCheck->close();
+                    $onlineAppointmentValid = $appointmentRow
+                        && (int) ($appointmentRow['patient_id'] ?? 0) === $patientId
+                        && strtolower(trim((string) ($appointmentRow['status'] ?? ''))) === 'confirmed';
+                }
+            }
+        }
+
         if (!$serviceIsAvailable) {
             $_SESSION['error'] = 'Selected service is not available right now.';
         } elseif (!$patientExists) {
             $_SESSION['error'] = 'Select a valid patient before adding to queue.';
+        } elseif (!$onlineAppointmentValid) {
+            $_SESSION['error'] = 'The online appointment must be accepted before it can enter the queue.';
         } else {
             $duplicateStmt = $conn->prepare("SELECT id FROM clinic_queue WHERE queue_date = ? AND patient_id = ? AND status IN ('waiting','serving') LIMIT 1");
             $duplicateStmt->bind_param('si', $today, $patientId);
@@ -984,7 +1008,9 @@ $queueRows = [];
 $queueStmt = $conn->prepare("SELECT q.*, {$patientNameSql} AS patient_name, p.phone AS patient_phone, p.email AS patient_email
     FROM clinic_queue q
     JOIN users p ON p.id = q.patient_id
+    LEFT JOIN appointments linked_appointment ON linked_appointment.id = q.appointment_id
     WHERE q.queue_date = ?
+      AND (q.queue_type = 'walk_in' OR linked_appointment.status IN ('confirmed', 'completed'))
     ORDER BY CASE q.status WHEN 'serving' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END,
              CASE WHEN q.status = 'waiting' AND q.time_called IS NULL THEN 0 ELSE 1 END,
              CASE WHEN q.queue_type = 'walk_in' THEN 0 ELSE 1 END,

@@ -114,7 +114,13 @@ $bookedId = isset($_GET['booked']) ? (int) $_GET['booked'] : 0;
 $bookedQueueNumber = '';
 if ($bookedId > 0) {
     appointment_init_queue_schema($conn);
-    $queueStmt = $conn->prepare('SELECT queue_number FROM clinic_queue WHERE appointment_id = ? LIMIT 1');
+    $queueStmt = $conn->prepare("SELECT q.queue_number
+        FROM clinic_queue q
+        INNER JOIN appointments a ON a.id = q.appointment_id
+        WHERE q.appointment_id = ?
+          AND q.status <> 'cancelled'
+          AND a.status IN ('confirmed', 'completed')
+        LIMIT 1");
     $queueStmt->bind_param('i', $bookedId);
     $queueStmt->execute();
     $bookedQueueRow = $queueStmt->get_result()->fetch_assoc();

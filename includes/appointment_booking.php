@@ -489,6 +489,21 @@ function appointment_patient_priority_types(mysqli $conn, int $patientId): array
 }
 
 function appointment_create_online_queue(mysqli $conn, int $appointmentId, int $patientId, string $date, string $service): string {
+    // An online queue entry becomes active only after the appointment is accepted.
+    // Keep this guard here because this helper is also used by reschedule and
+    // status-update flows, not only by the booking form.
+    $statusStmt = $conn->prepare("SELECT status FROM appointments WHERE id = ? AND patient_id = ? LIMIT 1");
+    if (!$statusStmt) {
+        return '';
+    }
+    $statusStmt->bind_param('ii', $appointmentId, $patientId);
+    $statusStmt->execute();
+    $statusRow = $statusStmt->get_result()->fetch_assoc() ?: null;
+    $statusStmt->close();
+    if (!$statusRow || strtolower(trim((string) ($statusRow['status'] ?? ''))) !== 'confirmed') {
+        return '';
+    }
+
     $existingStmt = $conn->prepare("SELECT queue_number FROM clinic_queue WHERE appointment_id = ? AND status <> 'cancelled' LIMIT 1");
     $existingStmt->bind_param('i', $appointmentId);
     $existingStmt->execute();
@@ -851,9 +866,10 @@ function appointment_send_booking_email(array $details): array {
     $dateLabel = date('F j, Y', strtotime((string) $details['appointment_date']));
     $timeLabel = date('g:i A', strtotime((string) $details['appointment_time']));
     $isClinicFeeAtDesk = in_array(($details['booking_type'] ?? ''), ['consultation', 'ultrasound'], true);
+    $queueLabel = trim((string) ($details['queue_number'] ?? ''));
     $rows = [
         'Reference number' => '#' . (int) $details['appointment_id'],
-        'Queue number' => (string) ($details['queue_number'] ?? 'Pending'),
+        'Queue number' => $queueLabel !== '' ? $queueLabel : 'Pending clinic confirmation',
         'Date' => $dateLabel,
         'Time' => $timeLabel,
         'Services' => implode(', ', (array) $details['service_names']),
@@ -888,8 +904,9 @@ function appointment_send_booking_sms(array $details): array {
     }
     $dateLabel = date('M j, Y', strtotime((string) $details['appointment_date']));
     $timeLabel = date('g:i A', strtotime((string) $details['appointment_time']));
+    $queueLabel = trim((string) ($details['queue_number'] ?? ''));
     $message = 'Globalife: Appointment request #' . (int) $details['appointment_id']
-        . ' queue ' . (string) ($details['queue_number'] ?? '')
+        . ($queueLabel !== '' ? ' queue ' . $queueLabel : ' is pending clinic confirmation')
         . ' received for ' . $dateLabel . ' at ' . $timeLabel
         . '. Please wait for clinic confirmation.';
 
@@ -1312,16 +1329,10 @@ function appointment_create_direct(mysqli $conn, int $patientId, array $payload)
         }
         $reminder->close();
 
-        $queueService = $bookingType === 'consultation'
-            ? 'General Consultation'
-            : ($bookingType === 'ultrasound' ? 'Ultra sound' : implode(', ', $serviceNames));
-        $queueNumber = appointment_create_online_queue(
-            $conn,
-            $appointmentId,
-            $patientId,
-            $appointmentDate,
-            $queueService
-        );
+        // The appointment remains pending until the clinic accepts it. The
+        // queue number is created by update_appointment_status.php after the
+        // status changes to confirmed.
+        $queueNumber = '';
 
         $conn->commit();
         if ($capacityLockName !== '') {
