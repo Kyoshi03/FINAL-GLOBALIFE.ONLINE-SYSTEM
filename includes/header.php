@@ -3212,14 +3212,6 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                     </button>
                     <div class="patient-profile-menu" role="menu" aria-label="Account menu">
-                        <?php if ($topbarRole === 'patient'): ?>
-                            <a href="<?php echo htmlspecialchars($patientTopbarProfileHref); ?>" role="menuitem">
-                                <span class="profile-menu-icon" aria-hidden="true">
-                                    <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.7-3.2 3.1-5 7-5s6.3 1.8 7 5"/></svg>
-                                </span>
-                                <span>My Profile</span>
-                            </a>
-                        <?php endif; ?>
                         <?php if ($topbarRole === 'doctor'): ?>
                             <a href="<?php echo htmlspecialchars($patientTopbarProfileHref); ?>" role="menuitem">
                                 <span class="profile-menu-icon" aria-hidden="true">
