@@ -961,7 +961,8 @@ $additionalStyles = patientAvatarStyles() . '
     .appointment-actions-cell { text-align: center; }
     .patient-history-page .appointments-table th:last-child { text-align: center; }
     .patient-history-page .status-column,
-    .patient-history-page .services-column { text-align: center; }
+    .patient-history-page .services-column { text-align: left; }
+    .patient-history-page .status-stack { align-items: flex-start; }
     .action-buttons.pending-actions {
         display: grid;
         grid-template-columns: repeat(2, max-content);
