@@ -1011,7 +1011,7 @@ function patient_dashboard_queue_snapshot(mysqli $conn, int $patientId): array {
                 $waitingAhead++;
             }
         }
-        if ($walkInActiveCount === 0 && $allActiveQueueWaiting) {
+        if ($allActiveQueueWaiting && ($queueType === 'online' || $walkInActiveCount === 0)) {
             $positionLabel = 'Waiting queue';
             $message = 'Waiting queue';
         } elseif ($waitingAhead <= 1) {
