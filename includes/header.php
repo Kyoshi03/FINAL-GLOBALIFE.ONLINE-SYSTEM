@@ -1880,6 +1880,30 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
             color: #ffffff;
             transform: none;
         }
+        body.app-layout.app-role-admin nav .logout-form {
+            display: block !important;
+            width: 100%;
+            margin-top: auto;
+            padding-top: 18px;
+        }
+        body.app-layout.app-role-admin nav .logout-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+            min-height: 48px;
+            border-radius: 14px;
+            background: rgba(217, 4, 41, 0.18);
+            border: 1px solid rgba(255, 216, 224, 0.48);
+            color: #ffffff;
+            font: inherit;
+            font-weight: 850;
+            cursor: pointer;
+        }
+        body.app-layout.app-role-admin nav .logout-btn:hover {
+            background: rgba(217, 4, 41, 0.32);
+            border-color: rgba(255, 216, 224, 0.78);
+        }
         body.app-layout .patient-app-topbar {
             position: fixed;
             top: 0;
