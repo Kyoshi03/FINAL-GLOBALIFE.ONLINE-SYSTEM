@@ -237,7 +237,7 @@ if (function_exists('mb_substr')) {
 }
 
 $doctors = [];
-$doctorResult = $conn->query("SELECT id, {$doctorNameSql} AS doctor_name FROM users WHERE role = 'doctor' ORDER BY {$doctorNameSql} ASC");
+$doctorResult = $conn->query("SELECT id, {$doctorNameSql} AS doctor_name FROM users WHERE role = 'doctor' AND is_active = 1 ORDER BY {$doctorNameSql} ASC");
 if ($doctorResult) {
     while ($doctor = $doctorResult->fetch_assoc()) {
         $doctors[] = $doctor;
