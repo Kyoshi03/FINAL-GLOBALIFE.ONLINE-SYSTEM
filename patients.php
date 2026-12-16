@@ -5443,39 +5443,6 @@ $additionalStyles = '
         }
     }
 
-    @media (prefers-color-scheme: dark) {
-        .dashboard-queue-card {
-            border-color: #2e6e98;
-            background: #10283c;
-            box-shadow: 0 10px 26px rgba(0, 0, 0, .22);
-        }
-
-        .dashboard-queue-brand h3,
-        .dashboard-queue-stat-label,
-        .dashboard-queue-position strong {
-            color: #e2f1ff;
-        }
-
-        .dashboard-queue-stat {
-            border-color: #3b6682;
-        }
-
-        .dashboard-queue-number strong {
-            background: #1d5279;
-            color: #e8f6ff;
-        }
-
-        .dashboard-queue-serving strong {
-            background: #1f5b45;
-            color: #d9ffe8;
-        }
-
-        .dashboard-queue-position strong {
-            background: #67521e;
-            color: #fff4c9;
-        }
-
-    }
 ';
 
 $additionalHeadLinks = '
