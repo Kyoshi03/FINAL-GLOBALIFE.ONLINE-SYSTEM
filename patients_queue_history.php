@@ -179,16 +179,19 @@ body { background:#f4f8fb; min-height:100vh; color:#1f343d; }
 .appointments-table td { padding:14px; border-bottom:1px solid #eef3f6; vertical-align:middle; font-size:.875rem; }
 .appointments-table tr:hover { background:#f8fcff; }
 .appointments-table tbody tr:last-child td { border-bottom:0; }
-.appointment-schedule-cell { min-width:145px; white-space:nowrap; }
+.appointment-schedule-cell { min-width:145px; white-space:nowrap; text-align:center; }
 .appointment-schedule-cell strong, .appointment-schedule-cell span { display:block; }
 .appointment-schedule-cell strong { color:#1a3342; font-size:.86rem; }
 .appointment-schedule-cell span { margin-top:2px; color:#60758a; font-size:.82rem; }
 .queue-number { color:#0066cc; font-weight:800; }
 .queue-service { color:#1f343d; font-weight:700; text-align:center; }
-.queue-status-cell { text-align:left; }
+.queue-status-cell { text-align:center; }
 .appointments-table th.queue-service-column { text-align:center; }
-.queue-status-column { text-align:left; }
-.queue-muted { color:#60758a; }
+.appointments-table th.queue-schedule-column,
+.appointments-table th.queue-time-called-column,
+.appointments-table th.queue-completed-column,
+.appointments-table th.queue-status-column { text-align:center; }
+.queue-muted { color:#60758a; text-align:center; }
 .status-badge { display:inline-flex; align-items:center; border-radius:999px; padding:4px 10px; font-size:.68rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; white-space:nowrap; }
 .status-badge.completed { background:#e6f6ec; color:#168a45; }
 .status-badge.cancelled { background:#fff0f0; color:#b42318; }
@@ -236,12 +239,13 @@ body { background:#f4f8fb; min-height:100vh; color:#1f343d; }
     .patient-history-page .appointments-table tr { margin-bottom:8px; padding:8px 10px; border-radius:12px; }
     .patient-history-page .appointments-table td { min-height:28px; gap:8px; padding:6px 0; font-size:.78rem; line-height:1.25; }
     .patient-history-page .appointments-table td::before { flex:0 0 32%; font-size:.6rem; letter-spacing:.03em; }
-    .patient-history-page .appointment-schedule-cell { min-width:0; }
+    .patient-history-page .appointment-schedule-cell { min-width:0; text-align:center; }
     .patient-history-page .appointment-schedule-cell strong { font-size:.78rem; }
     .patient-history-page .appointment-schedule-cell span { margin-top:0; font-size:.72rem; white-space:nowrap; }
     .patient-history-page .queue-number { font-size:.95rem; }
     .patient-history-page .queue-service { max-width:none; min-width:0; color:#1f343d; font-size:.78rem; line-height:1.25; text-align:center; }
-    .patient-history-page .queue-muted { font-size:.78rem; }
+    .patient-history-page .queue-muted { font-size:.78rem; text-align:center; }
+    .patient-history-page .queue-status-cell { justify-content:center; text-align:center; }
     .patient-history-page .status-badge { padding:3px 8px; font-size:.58rem; }
 }
 ';
@@ -307,10 +311,10 @@ include __DIR__ . '/includes/header.php';
                     <thead>
                         <tr>
                             <th>Queue No.</th>
-                            <th>Schedule</th>
+                            <th class="queue-schedule-column">Schedule</th>
                             <th class="queue-service-column">Service</th>
-                            <th>Time Called</th>
-                            <th>Completed At</th>
+                            <th class="queue-time-called-column">Time Called</th>
+                            <th class="queue-completed-column">Completed At</th>
                             <th class="queue-status-column">Status</th>
                         </tr>
                     </thead>
@@ -318,13 +322,13 @@ include __DIR__ . '/includes/header.php';
                         <?php foreach ($queueHistory as $queueRow): ?>
                             <tr>
                                 <td class="queue-number" data-label="Queue No."><?php echo htmlspecialchars((string) ($queueRow['queue_number'] ?? '--')); ?></td>
-                                <td class="appointment-schedule-cell" data-label="Schedule">
+                                <td class="appointment-schedule-cell queue-schedule-cell" data-label="Schedule">
                                     <strong><?php echo htmlspecialchars(patient_queue_history_date_label($queueRow['queue_date'] ?? null)); ?></strong>
                                     <span>Walk-in visit</span>
                                 </td>
                                 <td class="queue-service" data-label="Service"><?php echo htmlspecialchars((string) ($queueRow['service'] ?? 'General Consultation')); ?></td>
-                                <td class="queue-muted" data-label="Time Called"><?php echo htmlspecialchars(patient_queue_history_time_label($queueRow['time_called'] ?? null)); ?></td>
-                                <td class="queue-muted" data-label="Completed At"><?php echo htmlspecialchars(patient_queue_history_time_label($queueRow['completed_at'] ?? null)); ?></td>
+                                <td class="queue-muted queue-time-called-cell" data-label="Time Called"><?php echo htmlspecialchars(patient_queue_history_time_label($queueRow['time_called'] ?? null)); ?></td>
+                                <td class="queue-muted queue-completed-cell" data-label="Completed At"><?php echo htmlspecialchars(patient_queue_history_time_label($queueRow['completed_at'] ?? null)); ?></td>
                                 <?php $queueStatus = strtolower(trim((string) ($queueRow['status'] ?? 'completed'))); if (!in_array($queueStatus, ['completed', 'cancelled'], true)) { $queueStatus = 'completed'; } ?>
                                 <td class="queue-status-cell" data-label="Status"><span class="status-badge <?php echo htmlspecialchars($queueStatus); ?>"><?php echo htmlspecialchars(ucfirst($queueStatus)); ?></span></td>
                             </tr>
