@@ -1368,6 +1368,7 @@ $additionalStyles = '
         .capacity-event span { font-size: .7rem; }
     }
     .error-message { background: #fee; color: #c1121f; padding: 14px; border-radius: 10px; margin-bottom: 18px; border-left: 4px solid #c1121f; }
+    .warning-message { background: #fff4e5; color: #92400e; padding: 14px; border-radius: 10px; margin-bottom: 18px; border-left: 4px solid #f59e0b; }
     .success-banner { background: #d4edda; color: #155724; padding: 20px; border-radius: 12px; margin-bottom: 22px; border-left: 4px solid #28a745; }
     .info-box { background: #e3f2fd; border-left: 4px solid #2196f3; padding: 14px; border-radius: 8px; margin-bottom: 20px; color: #1565c0; font-size: 0.95rem; }
     .clinic-reminder-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 15px; margin:14px 0 12px; padding:16px 18px; border-left:4px solid #2f7d32; border-radius:13px; background:linear-gradient(135deg,#e9fff3 0%,#b9f2d7 100%); box-shadow:0 8px 18px rgba(28,112,64,.07); }
@@ -1558,7 +1559,7 @@ $currentProgressLabel = $stepLabels[$step] ?? 'Continue booking';
                 The clinic will review and confirm your request.
             </div>
             <?php if ($appointmentEmailWarning !== ''): ?>
-                <div class="error-message"><?php echo htmlspecialchars($appointmentEmailWarning); ?></div>
+                <div class="warning-message" role="status"><?php echo htmlspecialchars($appointmentEmailWarning); ?></div>
             <?php endif; ?>
             <a href="patients_my_appointments?highlight=<?php echo (int) $bookedId; ?>" class="btn-primary" style="display:inline-block;width:auto;padding:12px 24px;text-decoration:none;text-align:center;">View my appointments</a>
             <a href="book_appointment?start=1" class="btn-secondary" style="margin-top:12px;">Book another</a>
