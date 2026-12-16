@@ -904,6 +904,130 @@ if ($profileGender === '' && $profileGenderRaw !== '') {
 appointment_init_queue_schema($conn);
 appointment_reschedule_init_schema($conn);
 
+function patient_dashboard_queue_snapshot(mysqli $conn, int $patientId): array {
+    $empty = [
+        'active' => false,
+        'queue_number' => '--',
+        'now_serving' => '--',
+        'position_label' => 'No active queue',
+        'message' => 'No active queue',
+    ];
+    if ($patientId <= 0) {
+        return $empty;
+    }
+
+    $activePatientStmt = $conn->prepare("SELECT q.id, q.queue_type, q.queue_number, q.priority_type, q.status, q.time_added
+        FROM clinic_queue q
+        LEFT JOIN appointments a ON a.id = q.appointment_id
+        WHERE q.queue_date = CURDATE()
+          AND q.patient_id = ?
+          AND q.status IN ('waiting', 'serving')
+          AND (q.queue_type = 'walk_in' OR a.status IN ('confirmed', 'completed'))
+        ORDER BY CASE WHEN q.status = 'serving' THEN 0 ELSE 1 END, q.time_added ASC, q.id ASC
+        LIMIT 1");
+    if (!$activePatientStmt) {
+        return $empty;
+    }
+    $activePatientStmt->bind_param('i', $patientId);
+    $activePatientStmt->execute();
+    $patientQueue = $activePatientStmt->get_result()->fetch_assoc() ?: null;
+    $activePatientStmt->close();
+    if (!$patientQueue) {
+        return $empty;
+    }
+
+    $queueType = (string) ($patientQueue['queue_type'] ?? 'walk_in');
+    $queueStmt = $conn->prepare("SELECT q.id, q.queue_number, q.priority_type, q.status, q.time_added
+        FROM clinic_queue q
+        LEFT JOIN appointments a ON a.id = q.appointment_id
+        WHERE q.queue_date = CURDATE()
+          AND q.queue_type = ?
+          AND q.status IN ('waiting', 'serving')
+          AND (q.queue_type = 'walk_in' OR a.status IN ('confirmed', 'completed'))
+        ORDER BY q.time_added ASC, q.id ASC");
+    if (!$queueStmt) {
+        return $empty;
+    }
+    $queueStmt->bind_param('s', $queueType);
+    $queueStmt->execute();
+    $activeQueue = $queueStmt->get_result()->fetch_all(MYSQLI_ASSOC);
+    $queueStmt->close();
+    if (!$activeQueue) {
+        return $empty;
+    }
+
+    usort($activeQueue, static function (array $left, array $right): int {
+        $leftPriority = trim((string) ($left['priority_type'] ?? '')) === '' ? 1 : 0;
+        $rightPriority = trim((string) ($right['priority_type'] ?? '')) === '' ? 1 : 0;
+        return [$leftPriority, (string) ($left['time_added'] ?? ''), (int) ($left['id'] ?? 0)]
+            <=> [$rightPriority, (string) ($right['time_added'] ?? ''), (int) ($right['id'] ?? 0)];
+    });
+
+    $nowServing = '--';
+    foreach ($activeQueue as $queueRow) {
+        if (($queueRow['status'] ?? '') === 'serving') {
+            $nowServing = (string) ($queueRow['queue_number'] ?? '--');
+            break;
+        }
+    }
+
+    $patientIndex = null;
+    foreach ($activeQueue as $index => $queueRow) {
+        if ((int) ($queueRow['id'] ?? 0) === (int) ($patientQueue['id'] ?? 0)) {
+            $patientIndex = $index;
+            break;
+        }
+    }
+    if ($patientIndex === null) {
+        return $empty;
+    }
+
+    $position = $patientIndex + 1;
+    $patientStatus = (string) ($patientQueue['status'] ?? 'waiting');
+    if ($patientStatus === 'serving') {
+        $positionLabel = "It's your turn!";
+        $message = "It's your turn!";
+    } else {
+        $waitingAhead = 0;
+        foreach (array_slice($activeQueue, 0, $patientIndex) as $queueRow) {
+            if (($queueRow['status'] ?? '') === 'waiting') {
+                $waitingAhead++;
+            }
+        }
+        if ($waitingAhead === 0) {
+            $positionLabel = "You're next!";
+            $message = "You're next!";
+        } else {
+            $suffix = 'th';
+            if ($position % 100 < 11 || $position % 100 > 13) {
+                $suffix = match ($position % 10) {
+                    1 => 'st',
+                    2 => 'nd',
+                    3 => 'rd',
+                    default => 'th',
+                };
+            }
+            $positionLabel = $position . $suffix . ' in line';
+            $message = 'Please wait for your turn.';
+        }
+    }
+
+    return [
+        'active' => true,
+        'queue_number' => (string) ($patientQueue['queue_number'] ?? '--'),
+        'now_serving' => $nowServing,
+        'position_label' => $positionLabel,
+        'message' => $message,
+    ];
+}
+
+if (($_GET['queue_status'] ?? '') === '1') {
+    header('Content-Type: application/json; charset=utf-8');
+    echo json_encode(patient_dashboard_queue_snapshot($conn, (int) ($currentUser['id'] ?? 0)));
+    $conn->close();
+    exit();
+}
+
 $doctorNameSql = dbUsersNameExpression('d');
 $pendingRescheduleJoin = appointment_reschedule_pending_join_sql();
 $rejectedRescheduleJoin = appointment_reschedule_rejected_join_sql();
@@ -1014,6 +1138,8 @@ $stmt->bind_param("i", $currentUser['id']);
 $stmt->execute();
 $queueHistory = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $stmt->close();
+
+$myQueueSnapshot = patient_dashboard_queue_snapshot($conn, (int) ($currentUser['id'] ?? 0));
 
 $patientNotifications = [];
 $patientUnreadNotificationCount = 0;
@@ -4492,6 +4618,126 @@ $additionalStyles = '
         box-shadow: 0 10px 26px rgba(25, 76, 110, .08);
     }
 
+    .dashboard-queue-card {
+        display: grid;
+        grid-template-columns: minmax(170px, 1.05fr) minmax(145px, 1fr) minmax(145px, 1fr) minmax(185px, 1.2fr);
+        align-items: center;
+        min-width: 0;
+        padding: 16px 18px;
+        border: 1px solid #a8d4ef;
+        border-radius: 14px;
+        background: #fff;
+        box-shadow: 0 10px 26px rgba(25, 76, 110, .1);
+    }
+
+    .dashboard-queue-brand {
+        display: flex;
+        min-width: 0;
+        align-items: center;
+        gap: 14px;
+        padding-right: 18px;
+    }
+
+    .dashboard-queue-brand > svg {
+        flex: 0 0 auto;
+        width: 54px;
+        height: 54px;
+        fill: none;
+        stroke: #079ed1;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 2.2;
+    }
+
+    .dashboard-queue-brand h3 {
+        margin: 0;
+        color: #102d63;
+        font-size: 1.32rem;
+        line-height: 1.2;
+    }
+
+    .dashboard-queue-stat {
+        min-width: 0;
+        min-height: 76px;
+        padding: 7px 14px;
+        border-left: 1px solid #b7d1e4;
+        text-align: center;
+    }
+
+    .dashboard-queue-stat-label {
+        display: block;
+        color: #102d63;
+        font-size: .78rem;
+        font-weight: 800;
+        line-height: 1.2;
+    }
+
+    .dashboard-queue-stat-label > svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: #079ed1;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 2;
+        vertical-align: middle;
+    }
+
+    .dashboard-queue-stat strong {
+        display: flex;
+        min-height: 48px;
+        align-items: center;
+        justify-content: center;
+        margin-top: 6px;
+        padding: 5px 12px;
+        border-radius: 13px;
+        color: #0b3e8f;
+        font-size: clamp(1.45rem, 2.3vw, 2rem);
+        line-height: 1.05;
+        overflow-wrap: anywhere;
+    }
+
+    .dashboard-queue-number strong {
+        background: #dff2ff;
+    }
+
+    .dashboard-queue-serving strong {
+        background: #def8e8;
+        color: #087c37;
+    }
+
+    .dashboard-queue-position strong {
+        background: #fff5d5;
+        color: #102d63;
+        font-size: clamp(1.15rem, 1.8vw, 1.55rem);
+    }
+
+    .dashboard-queue-position-label {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+    }
+
+    .dashboard-queue-position-label svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: #e7aa00;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-width: 2;
+    }
+
+    .dashboard-queue-stat strong.is-empty {
+        color: #6b7d89;
+        font-size: 1rem;
+    }
+
+    .dashboard-queue-stat strong.is-message {
+        font-size: 1rem;
+    }
+
     .dashboard-card-header {
         display: flex;
         align-items: flex-start;
@@ -5108,6 +5354,127 @@ $additionalStyles = '
             padding-left: 5px;
             font-size: .78rem;
         }
+
+        .dashboard-queue-card {
+            grid-template-columns: 58px minmax(0, 1fr) minmax(108px, .82fr);
+            grid-template-areas:
+                "icon title position"
+                "icon number position"
+                "icon serving serving";
+            gap: 0 9px;
+            padding: 14px;
+        }
+
+        .dashboard-queue-brand {
+            display: contents;
+        }
+
+        .dashboard-queue-brand > svg {
+            grid-area: icon;
+            align-self: center;
+            width: 52px;
+            height: 52px;
+        }
+
+        .dashboard-queue-brand h3 {
+            grid-area: title;
+            align-self: end;
+            padding: 0 2px;
+            font-size: 1.14rem;
+        }
+
+        .dashboard-queue-stat {
+            border-left: 0;
+            padding: 5px 0;
+            text-align: left;
+        }
+
+        .dashboard-queue-number {
+            grid-area: number;
+        }
+
+        .dashboard-queue-serving {
+            grid-area: serving;
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr);
+            align-items: center;
+            gap: 8px;
+            padding-top: 9px;
+        }
+
+        .dashboard-queue-serving .dashboard-queue-stat-label {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: .92rem;
+        }
+
+        .dashboard-queue-serving strong {
+            min-height: 35px;
+            justify-content: center;
+            margin-top: 0;
+            padding: 4px 9px;
+            font-size: 1.08rem;
+        }
+
+        .dashboard-queue-position {
+            grid-area: position;
+            align-self: stretch;
+            padding-left: 9px;
+            border-left: 1px solid #b7d1e4;
+        }
+
+        .dashboard-queue-position strong {
+            min-height: 76px;
+            padding: 6px;
+            font-size: 1.02rem;
+            text-align: center;
+        }
+
+        .dashboard-queue-position-label {
+            flex-wrap: wrap;
+            font-size: .75rem;
+            line-height: 1.15;
+        }
+
+        .dashboard-queue-stat strong.is-message,
+        .dashboard-queue-stat strong.is-empty {
+            font-size: .86rem;
+        }
+    }
+
+    @media (prefers-color-scheme: dark) {
+        .dashboard-queue-card {
+            border-color: #2e6e98;
+            background: #10283c;
+            box-shadow: 0 10px 26px rgba(0, 0, 0, .22);
+        }
+
+        .dashboard-queue-brand h3,
+        .dashboard-queue-stat-label,
+        .dashboard-queue-position strong {
+            color: #e2f1ff;
+        }
+
+        .dashboard-queue-stat {
+            border-color: #3b6682;
+        }
+
+        .dashboard-queue-number strong {
+            background: #1d5279;
+            color: #e8f6ff;
+        }
+
+        .dashboard-queue-serving strong {
+            background: #1f5b45;
+            color: #d9ffe8;
+        }
+
+        .dashboard-queue-position strong {
+            background: #67521e;
+            color: #fff4c9;
+        }
+
     }
 ';
 
@@ -5224,6 +5591,24 @@ include 'includes/header.php';
 
         <div class="dashboard-main-grid">
             <div class="dashboard-main-column">
+                <section class="dashboard-queue-card" id="myQueuePanel" aria-labelledby="myQueueTitle" data-queue-endpoint="patients?queue_status=1">
+                    <div class="dashboard-queue-brand">
+                        <svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="13" r="6"/><circle cx="10" cy="18" r="4.5"/><circle cx="38" cy="18" r="4.5"/><path d="M12 39c0-7 5.1-12 12-12s12 5 12 12M3 36c0-5.3 3.1-9 8-9 2.2 0 4.1.7 5.6 2M45 36c0-5.3-3.1-9-8-9-2.2 0-4.1.7-5.6 2"/></svg>
+                        <h3 id="myQueueTitle">My Queue</h3>
+                    </div>
+                    <div class="dashboard-queue-stat dashboard-queue-number">
+                        <span class="dashboard-queue-stat-label">My Queue Number</span>
+                        <strong data-queue-number><?php echo htmlspecialchars((string) ($myQueueSnapshot['queue_number'] ?? '--')); ?></strong>
+                    </div>
+                    <div class="dashboard-queue-stat dashboard-queue-serving">
+                        <span class="dashboard-queue-stat-label"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Now Serving</span>
+                        <strong data-queue-now-serving><?php echo htmlspecialchars((string) ($myQueueSnapshot['now_serving'] ?? '--')); ?></strong>
+                    </div>
+                    <div class="dashboard-queue-stat dashboard-queue-position">
+                        <span class="dashboard-queue-stat-label dashboard-queue-position-label"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3"/><circle cx="5" cy="10" r="2"/><circle cx="19" cy="10" r="2"/><path d="M6 20c.2-3.7 2.2-6 6-6s5.8 2.3 6 6M1.8 18c.2-2.6 1.6-4.2 4-4.2 1.1 0 2 .3 2.8 1M22.2 18c-.2-2.6-1.6-4.2-4-4.2-1.1 0-2 .3-2.8 1"/></svg>Your Position</span>
+                        <strong data-queue-position><?php echo htmlspecialchars((string) ($myQueueSnapshot['position_label'] ?? 'No active queue')); ?></strong>
+                    </div>
+                </section>
                 <section class="dashboard-card" id="upcomingAppointmentsPanel">
                     <div class="dashboard-card-header"><div class="dashboard-card-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v3M16 3v3M4 9h16M5 5h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1Z"/><path d="M8 13h3M13 13h3M8 17h3"/></svg><div><h3>Upcoming Appointments</h3><p>Your next scheduled clinic visit.</p></div></div><a href="patients_my_appointments" class="dashboard-link">See all <span aria-hidden="true">&rarr;</span></a></div>
                     <?php if ($nextAppointment): ?>
@@ -7078,6 +7463,57 @@ include 'includes/header.php';
                 if (viewAll) viewAll.href = historyLinks[selected] || historyLinks.appointments;
             });
         });
+    })();
+    </script>
+
+    <script>
+    (function () {
+        var panel = document.getElementById('myQueuePanel');
+        if (!panel || !window.fetch) return;
+
+        var queueNumber = panel.querySelector('[data-queue-number]');
+        var nowServing = panel.querySelector('[data-queue-now-serving]');
+        var position = panel.querySelector('[data-queue-position]');
+        var message = panel.querySelector('[data-queue-message]');
+        var endpoint = panel.getAttribute('data-queue-endpoint') || 'patients?queue_status=1';
+        var inFlight = false;
+
+        function updateValue(element, value) {
+            if (!element) return;
+            var text = String(value || '--');
+            element.textContent = text;
+            element.classList.toggle('is-empty', text === 'No active queue');
+            element.classList.toggle('is-message', text.indexOf('!') !== -1);
+        }
+
+        function refreshQueue() {
+            if (inFlight || document.visibilityState === 'hidden') return;
+            inFlight = true;
+            var url = new URL(endpoint, window.location.href);
+            url.searchParams.set('queue_status', '1');
+            url.searchParams.set('_', String(Date.now()));
+            fetch(url.href, {
+                credentials: 'same-origin',
+                cache: 'no-store',
+                headers: { 'Accept': 'application/json' }
+            }).then(function (response) {
+                if (!response.ok) throw new Error('Queue status request failed');
+                return response.json();
+            }).then(function (data) {
+                updateValue(queueNumber, data.queue_number);
+                updateValue(nowServing, data.now_serving);
+                updateValue(position, data.position_label);
+                if (message) message.textContent = String(data.message || 'No active queue');
+                panel.classList.toggle('has-active-queue', data.active === true);
+            }).catch(function () {
+                // Keep the last known queue state visible if a background refresh fails.
+            }).finally(function () {
+                inFlight = false;
+            });
+        }
+
+        refreshQueue();
+        window.setInterval(refreshQueue, 10000);
     })();
     </script>
 
