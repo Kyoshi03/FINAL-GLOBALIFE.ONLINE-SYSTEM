@@ -184,9 +184,9 @@ body { background:#f4f8fb; min-height:100vh; color:#1f343d; }
 .appointment-schedule-cell strong { color:#1a3342; font-size:.86rem; }
 .appointment-schedule-cell span { margin-top:2px; color:#60758a; font-size:.82rem; }
 .queue-number { color:#0066cc; font-weight:800; }
-.queue-service { color:#1f343d; font-weight:700; text-align:center; }
-.queue-status-cell { text-align:center; }
-.queue-service-column, .queue-status-column { text-align:center; }
+.queue-service { color:#1f343d; font-weight:700; text-align:left; }
+.queue-status-cell { text-align:left; }
+.queue-service-column, .queue-status-column { text-align:left; }
 .queue-muted { color:#60758a; }
 .status-badge { display:inline-flex; align-items:center; border-radius:999px; padding:4px 10px; font-size:.68rem; font-weight:800; letter-spacing:.04em; text-transform:uppercase; white-space:nowrap; }
 .status-badge.completed { background:#e6f6ec; color:#168a45; }
@@ -239,7 +239,7 @@ body { background:#f4f8fb; min-height:100vh; color:#1f343d; }
     .patient-history-page .appointment-schedule-cell strong { font-size:.78rem; }
     .patient-history-page .appointment-schedule-cell span { margin-top:0; font-size:.72rem; white-space:nowrap; }
     .patient-history-page .queue-number { font-size:.95rem; }
-    .patient-history-page .queue-service { max-width:none; min-width:0; color:#1f343d; font-size:.78rem; line-height:1.25; text-align:right; }
+    .patient-history-page .queue-service { max-width:none; min-width:0; color:#1f343d; font-size:.78rem; line-height:1.25; text-align:left; }
     .patient-history-page .queue-muted { font-size:.78rem; }
     .patient-history-page .status-badge { padding:3px 8px; font-size:.58rem; }
 }
