@@ -590,7 +590,11 @@ include 'includes/header.php';
             </div>
             <div class="history-pagination-controls">
                 <a class="history-page-btn <?php echo $page <= 1 ? 'is-disabled' : ''; ?>" href="<?php echo htmlspecialchars(queue_history_url(['page' => max(1, $page - 1)])); ?>">Previous</a>
-                <?php for ($pageNumber = 1; $pageNumber <= $totalPages; $pageNumber++): ?>
+                <?php
+                $visiblePageCount = min(3, $totalPages);
+                $visiblePageStart = max(1, min($page - 1, $totalPages - $visiblePageCount + 1));
+                $visiblePageEnd = $visiblePageStart + $visiblePageCount - 1;
+                for ($pageNumber = $visiblePageStart; $pageNumber <= $visiblePageEnd; $pageNumber++): ?>
                     <a class="history-page-btn <?php echo $pageNumber === $page ? 'is-active' : ''; ?>" href="<?php echo htmlspecialchars(queue_history_url(['page' => $pageNumber])); ?>"<?php echo $pageNumber === $page ? ' aria-current="page"' : ''; ?>><?php echo $pageNumber; ?></a>
                 <?php endfor; ?>
                 <a class="history-page-btn <?php echo $page >= $totalPages ? 'is-disabled' : ''; ?>" href="<?php echo htmlspecialchars(queue_history_url(['page' => min($totalPages, $page + 1)])); ?>">Next</a>
