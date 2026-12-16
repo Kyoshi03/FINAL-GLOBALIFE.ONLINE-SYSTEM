@@ -488,14 +488,15 @@ function queue_selected_service_available(mysqli $conn, string $service, string 
     return strcasecmp($baseService, 'Doctor consultation') !== 0;
 }
 
-function queue_selected_lab_services(mysqli $conn, array $serviceIds): array {
+function queue_selected_lab_services(mysqli $conn, array $serviceIds, bool $includePackages = false): array {
     $ids = array_values(array_unique(array_filter(array_map('intval', $serviceIds), static fn(int $id): bool => $id > 0)));
     if ($ids === []) {
         return [];
     }
 
     $idList = implode(',', $ids);
-    $result = $conn->query("SELECT id, name, opd_price FROM lab_services WHERE is_active = 1 AND is_package = 0 AND id IN ({$idList})");
+    $packageFlag = $includePackages ? 1 : 0;
+    $result = $conn->query("SELECT id, name, opd_price FROM lab_services WHERE is_active = 1 AND is_package = {$packageFlag} AND id IN ({$idList})");
     if (!$result) {
         return [];
     }
@@ -580,17 +581,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['queue_action'])) {
         $priorityType = queue_priority_storage($priorityTypes);
         $serviceCategory = trim((string) ($_POST['service_category'] ?? ''));
         $laboratoryServiceIds = is_array($_POST['laboratory_service_ids'] ?? null) ? $_POST['laboratory_service_ids'] : [];
-        $selectedLabServices = $serviceCategory === 'Laboratory Tests'
-            ? queue_selected_lab_services($conn, $laboratoryServiceIds)
+        $isLaboratoryMultiCategory = in_array($serviceCategory, ['Laboratory Tests', 'Laboratory Package'], true);
+        $selectedLabServices = $isLaboratoryMultiCategory
+            ? queue_selected_lab_services($conn, $laboratoryServiceIds, $serviceCategory === 'Laboratory Package')
             : [];
         $service = trim((string) ($_POST['service'] ?? ''));
         $service = $service !== '' ? $service : 'General Consultation';
         $serviceTotal = 0.0;
         $queueServiceLines = [];
-        if ($serviceCategory === 'Laboratory Tests') {
+        if ($isLaboratoryMultiCategory && $laboratoryServiceIds !== []) {
             $requestedLabIds = array_values(array_unique(array_filter(array_map('intval', $laboratoryServiceIds), static fn(int $id): bool => $id > 0)));
             if ($requestedLabIds === [] || count($selectedLabServices) !== count($requestedLabIds)) {
-                $_SESSION['error'] = 'Select at least one valid laboratory test.';
+                $_SESSION['error'] = $serviceCategory === 'Laboratory Package'
+                    ? 'Select at least one valid laboratory package.'
+                    : 'Select at least one valid laboratory test.';
                 header('Location: admin_queue');
                 exit();
             }
@@ -1095,6 +1099,8 @@ body { background:#f4f9fd; color:#10233f; }
 .queue-service-price { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:8px; padding:8px 10px; border:1px solid #cfe1ee; border-radius:7px; background:#f8fcff; color:#60758a; font-size:.8rem; font-weight:700; }
 .queue-service-price strong { color:#0b4f80; font-size:.9rem; white-space:nowrap; }
 .queue-service-add { justify-self:start; min-height:34px; padding:6px 10px; font-size:.78rem; }
+.queue-service-duplicate-note { margin-top:-4px; padding:7px 10px; border:1px solid #f2d58d; border-radius:7px; background:#fff7df; color:#946200; font-size:.78rem; font-weight:800; }
+.queue-service-duplicate-note[hidden] { display:none !important; }
 .queue-lab-selection { display:grid; gap:6px; padding:9px 10px; border:1px solid #cfe1ee; border-radius:7px; background:#fff; }
 .queue-lab-selection-title { color:#60758a; font-size:.78rem; font-weight:800; }
 .queue-lab-selected-list { display:grid; gap:5px; }
@@ -1382,7 +1388,10 @@ document.addEventListener("DOMContentLoaded", function () {
     var selectedLabServicesList = document.getElementById("queueSelectedLabServicesList");
     var selectedLabServicesTotal = document.getElementById("queueSelectedLabServicesTotal");
     var laboratoryServiceInputs = document.getElementById("queueLaboratoryServiceInputs");
+    var duplicateLabServiceNotice = document.getElementById("queueDuplicateLaboratoryServiceNotice");
+    var selectedLabServicesTitle = document.getElementById("queueSelectedLabServicesTitle");
     var selectedLabServices = [];
+    var selectedLabServicesCategory = "";
     var tabs = document.querySelectorAll("[data-queue-tab]");
     var tabPanels = document.querySelectorAll("[data-queue-panel]");
     var existingOnlyItems = document.querySelectorAll("[data-existing-only]");
@@ -1508,12 +1517,28 @@ document.addEventListener("DOMContentLoaded", function () {
         return found && found.mode ? found.mode : "full";
     }
 
+    function isMultiLaboratoryCategory(category) {
+        return category === "Laboratory Tests" || category === "Laboratory Package";
+    }
+
+    function clearDuplicateLabServiceNotice() {
+        if (duplicateLabServiceNotice) duplicateLabServiceNotice.hidden = true;
+    }
+
+    function showDuplicateLabServiceNotice() {
+        if (duplicateLabServiceNotice) duplicateLabServiceNotice.hidden = false;
+    }
+
     function setCascadeVisibility(mode) {
         if (serviceSubcategoryField) serviceSubcategoryField.hidden = mode === "category_only";
         if (specificServiceField) specificServiceField.hidden = mode !== "full";
         if (serviceSubcategory) serviceSubcategory.disabled = mode === "category_only";
         if (specificService) specificService.disabled = mode !== "full";
-        if (laboratoryAddButton) laboratoryAddButton.hidden = !serviceCategory || serviceCategory.value !== "Laboratory Tests";
+        if (laboratoryAddButton) {
+            var category = serviceCategory ? serviceCategory.value : "";
+            laboratoryAddButton.hidden = !isMultiLaboratoryCategory(category);
+            laboratoryAddButton.textContent = category === "Laboratory Package" ? "+ Add another package" : "+ Add another test";
+        }
     }
 
     function formatServicePrice(price) {
@@ -1521,7 +1546,7 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function currentLaboratoryService() {
-        if (!serviceCategory || serviceCategory.value !== "Laboratory Tests") return null;
+        if (!serviceCategory || !isMultiLaboratoryCategory(serviceCategory.value)) return null;
         return serviceCatalog.find(function(item) {
             return item.category === serviceCategory.value
                 && item.subcategory === (serviceSubcategory ? serviceSubcategory.value : "")
@@ -1530,9 +1555,11 @@ document.addEventListener("DOMContentLoaded", function () {
     }
 
     function renderSelectedLabServices() {
-        var isLaboratoryTests = serviceCategory && serviceCategory.value === "Laboratory Tests";
+        var category = serviceCategory ? serviceCategory.value : "";
+        var isLaboratoryMultiCategory = isMultiLaboratoryCategory(category);
         if (serviceCategoryValue && serviceCategory) serviceCategoryValue.value = serviceCategory.value || "";
-        if (selectedLabServicesPanel) selectedLabServicesPanel.hidden = !isLaboratoryTests || selectedLabServices.length === 0;
+        if (selectedLabServicesPanel) selectedLabServicesPanel.hidden = !isLaboratoryMultiCategory || selectedLabServices.length === 0;
+        if (selectedLabServicesTitle) selectedLabServicesTitle.textContent = category === "Laboratory Package" ? "Selected laboratory packages" : "Selected laboratory tests";
         if (selectedLabServicesList) selectedLabServicesList.innerHTML = "";
         if (laboratoryServiceInputs) laboratoryServiceInputs.innerHTML = "";
 
@@ -1553,6 +1580,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 removeButton.className = "queue-lab-remove";
                 removeButton.textContent = "Remove";
                 removeButton.addEventListener("click", function() {
+                    clearDuplicateLabServiceNotice();
                     selectedLabServices.splice(index, 1);
                     renderSelectedLabServices();
                     updateServiceValue();
@@ -1569,7 +1597,7 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         });
         if (selectedLabServicesTotal) selectedLabServicesTotal.textContent = formatServicePrice(total);
-        if (serviceValue && isLaboratoryTests && selectedLabServices.length > 0) {
+        if (serviceValue && isLaboratoryMultiCategory && selectedLabServices.length > 0) {
             serviceValue.value = selectedLabServices.map(function(item) { return item.name; }).join(", ");
         }
     }
@@ -1578,7 +1606,11 @@ document.addEventListener("DOMContentLoaded", function () {
         var item = currentLaboratoryService();
         if (!item || !item.id) return false;
         var alreadySelected = selectedLabServices.some(function(selected) { return Number(selected.id) === Number(item.id); });
-        if (alreadySelected) return true;
+        if (alreadySelected) {
+            showDuplicateLabServiceNotice();
+            return false;
+        }
+        clearDuplicateLabServiceNotice();
         selectedLabServices.push({ id: Number(item.id), name: item.service, price: Number(item.price || 0) });
         renderSelectedLabServices();
         updateServiceValue();
@@ -1622,7 +1654,7 @@ document.addEventListener("DOMContentLoaded", function () {
             return;
         }
         serviceValue.value = specificService && specificService.value ? specificService.value : "General Consultation";
-        if (serviceCategory.value === "Laboratory Tests" && selectedLabServices.length > 0) {
+        if (isMultiLaboratoryCategory(serviceCategory.value) && selectedLabServices.length > 0) {
             serviceValue.value = selectedLabServices.map(function(item) { return item.name; }).join(", ");
         }
         updateServicePrice();
@@ -1657,10 +1689,15 @@ document.addEventListener("DOMContentLoaded", function () {
     function renderSubcategories() {
         if (!serviceCategory || !serviceSubcategory) return;
         var category = serviceCategory.value;
-        if (category !== "Laboratory Tests") {
+        clearDuplicateLabServiceNotice();
+        if (selectedLabServicesCategory !== "" && selectedLabServicesCategory !== category) {
             selectedLabServices = [];
-            renderSelectedLabServices();
         }
+        selectedLabServicesCategory = category;
+        if (!isMultiLaboratoryCategory(category)) {
+            selectedLabServices = [];
+        }
+        renderSelectedLabServices();
         var mode = serviceMode(category);
         setCascadeVisibility(mode);
         if (mode === "category_only") {
@@ -1750,8 +1787,14 @@ document.addEventListener("DOMContentLoaded", function () {
     if (patientSearch) patientSearch.addEventListener("input", filterPatients);
     if (patientSearchButton) patientSearchButton.addEventListener("click", filterPatients);
     if (serviceCategory) serviceCategory.addEventListener("change", renderSubcategories);
-    if (serviceSubcategory) serviceSubcategory.addEventListener("change", renderSpecificServices);
-    if (specificService) specificService.addEventListener("change", updateServiceValue);
+    if (serviceSubcategory) serviceSubcategory.addEventListener("change", function() {
+        clearDuplicateLabServiceNotice();
+        renderSpecificServices();
+    });
+    if (specificService) specificService.addEventListener("change", function() {
+        clearDuplicateLabServiceNotice();
+        updateServiceValue();
+    });
     if (laboratoryAddButton) laboratoryAddButton.addEventListener("click", addCurrentLaboratoryService);
     patientOptions.forEach(function(option) {
         option.addEventListener("click", function() {
@@ -1768,7 +1811,7 @@ document.addEventListener("DOMContentLoaded", function () {
                 if (patientSearch) patientSearch.focus();
                 return;
             }
-            if (serviceCategory && serviceCategory.value === "Laboratory Tests") {
+            if (serviceCategory && isMultiLaboratoryCategory(serviceCategory.value)) {
                 if (selectedLabServices.length === 0) addCurrentLaboratoryService();
                 if (selectedLabServices.length === 0) {
                     event.preventDefault();
@@ -2160,8 +2203,9 @@ include 'includes/header.php';
                                 <strong id="queueServicePriceValue">PHP 0.00</strong>
                             </div>
                             <button id="queueAddLaboratoryService" class="btn secondary queue-service-add" type="button" hidden>+ Add another test</button>
+                            <div id="queueDuplicateLaboratoryServiceNotice" class="queue-service-duplicate-note" role="status" aria-live="polite" hidden>This data is already selected.</div>
                             <div id="queueSelectedLabServices" class="queue-lab-selection" hidden>
-                                <div class="queue-lab-selection-title">Selected laboratory tests</div>
+                                <div id="queueSelectedLabServicesTitle" class="queue-lab-selection-title">Selected laboratory tests</div>
                                 <div id="queueSelectedLabServicesList" class="queue-lab-selected-list"></div>
                                 <div class="queue-lab-total">
                                     <span>Total</span>
