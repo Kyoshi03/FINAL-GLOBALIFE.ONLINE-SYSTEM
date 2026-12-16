@@ -5358,12 +5358,14 @@ $additionalStyles = '
 
         .dashboard-queue-card {
             grid-template-columns: 58px minmax(0, 1fr) minmax(108px, .82fr);
+            grid-template-rows: auto auto auto;
             grid-template-areas:
                 "icon title position"
                 "icon number position"
                 "icon serving serving";
             gap: 0 9px;
-            padding: 14px;
+            align-content: start;
+            padding: 10px 12px;
         }
 
         .dashboard-queue-brand {
@@ -5373,20 +5375,21 @@ $additionalStyles = '
         .dashboard-queue-brand > svg {
             grid-area: icon;
             align-self: center;
-            width: 52px;
-            height: 52px;
+            width: 44px;
+            height: 44px;
         }
 
         .dashboard-queue-brand h3 {
             grid-area: title;
             align-self: end;
             padding: 0 2px;
-            font-size: 1.14rem;
+            font-size: 1.04rem;
         }
 
         .dashboard-queue-stat {
+            min-height: 0;
             border-left: 0;
-            padding: 5px 0;
+            padding: 2px 0;
             text-align: left;
         }
 
@@ -5400,7 +5403,7 @@ $additionalStyles = '
             grid-template-columns: auto minmax(0, 1fr);
             align-items: center;
             gap: 8px;
-            padding-top: 9px;
+            padding-top: 5px;
         }
 
         .dashboard-queue-serving .dashboard-queue-stat-label {
@@ -5411,7 +5414,7 @@ $additionalStyles = '
         }
 
         .dashboard-queue-serving strong {
-            min-height: 35px;
+            min-height: 30px;
             justify-content: center;
             margin-top: 0;
             padding: 4px 9px;
@@ -5426,8 +5429,8 @@ $additionalStyles = '
         }
 
         .dashboard-queue-position strong {
-            min-height: 76px;
-            padding: 6px;
+            min-height: 62px;
+            padding: 5px;
             font-size: 1.02rem;
             text-align: center;
         }
