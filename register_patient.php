@@ -1920,7 +1920,8 @@ $selectedBarangay = !empty($success) ? '' : trim((string) ($_POST['barangay'] ??
                         if ($postedEmail === '') {
                             $selectedVerificationChannel = 'sms';
                         }
-                        $phoneRequiredInitially = $selectedVerificationChannel === 'sms';
+                        $emailRequiredInitially = $selectedVerificationChannel === 'email';
+                        $phoneRequiredInitially = !$emailRequiredInitially;
                     ?>
                     
                     <div class="form-row">
@@ -1937,14 +1938,15 @@ $selectedBarangay = !empty($success) ? '' : trim((string) ($_POST['barangay'] ??
                         </div>
                         
                         <div class="form-group">
-                            <label for="email">Email Address <span class="optional">(Optional)</span></label>
+                            <label for="email">Email Address <span id="emailOptional" class="optional"<?php echo $emailRequiredInitially ? ' hidden' : ''; ?>>(Optional)</span><span id="emailRequiredMark" class="required-mark"<?php echo $emailRequiredInitially ? '' : ' hidden'; ?>>*</span></label>
                             <div class="input-wrapper">
                                 <svg class="input-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                                 </svg>
-                                <input type="email" id="email" name="email" placeholder="you@example.com" value="<?php echo (!empty($success) ? '' : (isset($_POST['email']) ? htmlspecialchars($_POST['email']) : '')); ?>">
+                                <input type="email" id="email" name="email" placeholder="you@example.com"<?php echo $emailRequiredInitially ? ' required' : ''; ?> value="<?php echo (!empty($success) ? '' : (isset($_POST['email']) ? htmlspecialchars($_POST['email']) : '')); ?>">
                             </div>
-                            <span class="field-hint">Optional. If left blank, your verification code will be sent by SMS.</span>
+                            <span class="field-hint" id="emailHint">Optional. If left blank, your verification code will be sent by SMS.</span>
+                            <span class="field-error" id="emailError" role="alert"></span>
                         </div>
                     </div>
 
@@ -2446,6 +2448,9 @@ $selectedBarangay = !empty($success) ? '' : trim((string) ($_POST['barangay'] ??
             const phoneInput = document.getElementById('phone');
             const phoneRequiredMark = document.getElementById('phoneRequiredMark');
             const emailInput = document.getElementById('email');
+            const emailOptional = document.getElementById('emailOptional');
+            const emailRequiredMark = document.getElementById('emailRequiredMark');
+            const emailHint = document.getElementById('emailHint');
             const emailVerificationOption = document.getElementById('emailVerificationOption');
             const emailVerificationRadio = document.querySelector('input[name="verification_channel"][value="email"]');
             const smsVerificationRadio = document.querySelector('input[name="verification_channel"][value="sms"]');
@@ -2572,6 +2577,7 @@ $selectedBarangay = !empty($success) ? '' : trim((string) ($_POST['barangay'] ??
                 }
 
                 const emailSelected = emailVerificationRadio.checked;
+                emailInput.required = emailSelected;
                 if (phoneInput) {
                     phoneInput.required = !emailSelected;
                     if (emailSelected && phoneInput.value.trim() === '') {
@@ -2580,6 +2586,20 @@ $selectedBarangay = !empty($success) ? '' : trim((string) ($_POST['barangay'] ??
                 }
                 if (phoneRequiredMark) {
                     phoneRequiredMark.hidden = emailSelected;
+                }
+                if (emailOptional) {
+                    emailOptional.hidden = emailSelected;
+                }
+                if (emailRequiredMark) {
+                    emailRequiredMark.hidden = !emailSelected;
+                }
+                if (emailHint) {
+                    emailHint.textContent = emailSelected
+                        ? 'Required because Email verification is selected.'
+                        : 'Optional. If left blank, your verification code will be sent by SMS.';
+                }
+                if (emailSelected && emailInput.value.trim() !== '') {
+                    clearInlineFieldError(emailInput, 'emailError');
                 }
             }
 
@@ -2941,7 +2961,8 @@ $selectedBarangay = !empty($success) ? '' : trim((string) ($_POST['barangay'] ??
                 { input: lastNameInput, errorId: 'lastNameError', message: 'Last name is required.' },
                 { input: document.getElementById('gender'), errorId: 'genderError', message: 'Sex is required.' },
                 { input: dateOfBirthInput, errorId: 'dateOfBirthError', message: 'Date of birth is required.' },
-                { input: document.getElementById('phone'), errorId: 'phoneError', message: 'Mobile number is required.' },
+                { input: phoneInput, errorId: 'phoneError', message: 'Mobile number is required.' },
+                { input: emailInput, errorId: 'emailError', message: 'Email address is required when Email verification is selected.' },
                 { input: provinceInput, errorId: 'provinceError', message: 'Province is required.' },
                 { input: cityInput, errorId: 'cityError', message: 'City is required.' },
                 { input: barangayInput, errorId: 'barangayError', message: 'Barangay is required.' },
@@ -3116,8 +3137,13 @@ $selectedBarangay = !empty($success) ? '' : trim((string) ($_POST['barangay'] ??
             function validateRequiredFields() {
                 let firstInvalid = null;
                 const phoneRequired = !emailVerificationRadio || !emailVerificationRadio.checked;
+                const emailRequired = !!emailVerificationRadio && emailVerificationRadio.checked;
                 inlineRequiredFields.forEach(function (field) {
                     if (field.input === phoneInput && !phoneRequired) {
+                        clearInlineFieldError(field.input, field.errorId);
+                        return;
+                    }
+                    if (field.input === emailInput && !emailRequired) {
                         clearInlineFieldError(field.input, field.errorId);
                         return;
                     }
