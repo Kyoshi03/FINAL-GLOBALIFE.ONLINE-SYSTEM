@@ -923,6 +923,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['queue_action'])) {
         exit();
     }
 
+    if ($queueAction === 'add_waiting_queue') {
+        $queueId = (int) ($_POST['queue_id'] ?? 0);
+        $conn->begin_transaction();
+        $waitingStmt = $conn->prepare("UPDATE clinic_queue
+            SET status = 'waiting', still_waiting_at = NOW()
+            WHERE id = ? AND queue_date = ? AND status = 'serving'");
+        $waitingStmt->bind_param('is', $queueId, $today);
+        $waitingStmt->execute();
+        $movedToWaiting = $waitingStmt->affected_rows > 0;
+        $waitingStmt->close();
+
+        if ($movedToWaiting) {
+            $conn->commit();
+            $_SESSION['success'] = 'Patient added to the waiting queue.';
+        } else {
+            $conn->rollback();
+            $_SESSION['error'] = 'No active queue item was added to the waiting queue.';
+        }
+        header('Location: admin_queue');
+        exit();
+    }
+
     if ($queueAction === 'call_again') {
         $queueId = (int) ($_POST['queue_id'] ?? 0);
         $typeStmt = $conn->prepare("SELECT queue_type FROM clinic_queue WHERE id = ? AND queue_date = ? AND status = 'serving' LIMIT 1");
@@ -2042,6 +2064,11 @@ include 'includes/header.php';
                                     <input type="hidden" name="queue_action" value="call_again">
                                     <input type="hidden" name="queue_id" value="<?php echo (int) $nowServing['id']; ?>">
                                     <button class="btn secondary" type="button" data-open-queue-confirm data-confirm-title="Are you sure?" data-confirm-message="Are you sure you want to call this patient again later?">Call Again Later</button>
+                                </form>
+                                <form method="post" action="admin_queue">
+                                    <input type="hidden" name="queue_action" value="add_waiting_queue">
+                                    <input type="hidden" name="queue_id" value="<?php echo (int) $nowServing['id']; ?>">
+                                    <button class="btn secondary" type="button" data-open-queue-confirm data-confirm-title="Add to waiting queue?" data-confirm-message="This patient will return to the waiting queue and can be called again later.">Add Waiting Queue</button>
                                 </form>
                                 <form method="post" action="admin_queue">
                                     <input type="hidden" name="queue_action" value="cancel">
