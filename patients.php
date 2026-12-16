@@ -994,7 +994,7 @@ function patient_dashboard_queue_snapshot(mysqli $conn, int $patientId): array {
                 $waitingAhead++;
             }
         }
-        if ($waitingAhead === 0) {
+        if ($waitingAhead <= 1) {
             $positionLabel = "You're next!";
             $message = "You're next!";
         } else {
