@@ -142,7 +142,7 @@ function doctors_report_pdf_build(array $streams, ?array $image = null): string 
     $xref = strlen($pdf);
     $pdf .= "xref\n0 " . (count($objects) + 1) . "\n0000000000 65535 f \n";
     for ($index = 1; $index <= count($objects); $index++) {
-        $pdf .= sprintf('%010d 00000 n \n', $offsets[$index]);
+        $pdf .= sprintf("%010d 00000 n \n", $offsets[$index]);
     }
     $pdf .= "trailer\n<< /Size " . (count($objects) + 1) . " /Root 1 0 R >>\nstartxref\n" . $xref . "\n%%EOF";
     return $pdf;
