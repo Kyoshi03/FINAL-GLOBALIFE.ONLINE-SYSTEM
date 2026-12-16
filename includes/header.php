@@ -574,6 +574,16 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
     body.app-layout.app-role-admin nav .nav-user-management-group .nav-chevron {
         flex: 0 0 16px;
     }
+    body.app-layout.app-role-admin nav .nav-doctors-group .nav-submenu-toggle {
+        gap: 9px;
+        padding-right: 8px;
+    }
+    body.app-layout.app-role-admin nav .nav-doctors-group .nav-submenu-toggle .nav-label {
+        font-size: 0.84rem;
+        overflow: visible;
+        text-overflow: clip;
+        white-space: nowrap;
+    }
     body.app-layout.app-role-admin .admin-mobile-more-group {
         display: none;
     }
