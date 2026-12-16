@@ -245,16 +245,38 @@ function queue_patient_is_senior(array $patient): bool {
     return (int) ($patient['age'] ?? 0) >= 60;
 }
 
+function queue_patient_is_female(array $patient): bool {
+    return strcasecmp(trim((string) ($patient['gender'] ?? '')), 'Female') === 0
+        || strcasecmp(trim((string) ($patient['pregnancy_status'] ?? '')), 'Pregnant') === 0;
+}
+
+function queue_patient_is_pregnant(array $patient): bool {
+    return strcasecmp(trim((string) ($patient['pregnancy_status'] ?? '')), 'Pregnant') === 0;
+}
+
+function queue_patient_has_pwd(array $patient): bool {
+    return trim((string) ($patient['pwd_type'] ?? '')) !== '';
+}
+
 /** @return string[] */
 function queue_patient_priority_types(array $patient, array $selectedTypes = []): array {
     $types = queue_priority_types_from_input($selectedTypes);
-    if (queue_patient_is_senior($patient) && !in_array('senior', $types, true)) {
+    $isSenior = queue_patient_is_senior($patient);
+    $isFemale = queue_patient_is_female($patient);
+    $isPregnant = queue_patient_is_pregnant($patient);
+    $hasPwd = queue_patient_has_pwd($patient);
+    $types = array_values(array_filter($types, static function (string $type) use ($isSenior, $isFemale, $hasPwd): bool {
+        return ($type === 'senior' && $isSenior)
+            || ($type === 'pregnant' && $isFemale)
+            || ($type === 'pwd' && $hasPwd);
+    }));
+    if ($isSenior && !in_array('senior', $types, true)) {
         $types[] = 'senior';
     }
-    if (strcasecmp(trim((string) ($patient['pregnancy_status'] ?? '')), 'Pregnant') === 0 && !in_array('pregnant', $types, true)) {
+    if ($isPregnant && !in_array('pregnant', $types, true)) {
         $types[] = 'pregnant';
     }
-    if (trim((string) ($patient['pwd_type'] ?? '')) !== '' && !in_array('pwd', $types, true)) {
+    if ($hasPwd && !in_array('pwd', $types, true)) {
         $types[] = 'pwd';
     }
     return queue_priority_types(implode(',', $types));
@@ -638,7 +660,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['queue_action'])) {
             $queueType = 'online';
         }
 
-        $patientStmt = $conn->prepare("SELECT id, date_of_birth, age, pregnancy_status, pwd_type FROM users WHERE id = ? AND role = 'patient' LIMIT 1");
+        $patientStmt = $conn->prepare("SELECT id, gender, date_of_birth, age, pregnancy_status, pwd_type FROM users WHERE id = ? AND role = 'patient' LIMIT 1");
         $patientStmt->bind_param('i', $patientId);
         $patientStmt->execute();
         $patientRecord = $patientStmt->get_result()->fetch_assoc();
@@ -943,7 +965,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['queue_action'])) {
 
 $queuePatients = [];
 $patientNameSql = dbUsersNameExpression();
-$patientResult = $conn->query("SELECT id, {$patientNameSql} AS full_name, phone, email, date_of_birth, age, pregnancy_status, pwd_type FROM users WHERE role = 'patient' AND COALESCE(is_active, 1) = 1 ORDER BY {$patientNameSql} ASC LIMIT 300");
+$patientResult = $conn->query("SELECT id, {$patientNameSql} AS full_name, phone, email, gender, date_of_birth, age, pregnancy_status, pwd_type FROM users WHERE role = 'patient' AND COALESCE(is_active, 1) = 1 ORDER BY {$patientNameSql} ASC LIMIT 300");
 if ($patientResult) {
     $queuePatients = $patientResult->fetch_all(MYSQLI_ASSOC);
 }
@@ -1459,30 +1481,27 @@ document.addEventListener("DOMContentLoaded", function () {
         pendingConfirmForm = null;
     }
 
+    function updatePriorityOptions(option) {
+        var isSenior = option && option.getAttribute("data-is-senior") === "1";
+        var isFemale = option && option.getAttribute("data-is-female") === "1";
+        var isPregnant = option && option.getAttribute("data-is-pregnant") === "1";
+        var isPwd = option && option.getAttribute("data-is-pwd") === "1";
+        priorityOptions.forEach(function(priorityOption) {
+            var type = priorityOption.value;
+            var canSelect = type === "senior" ? isSenior : type === "pregnant" ? isFemale : type === "pwd" ? isPwd : false;
+            var isFixed = type === "senior" ? isSenior : type === "pregnant" ? isPregnant : type === "pwd" ? isPwd : false;
+            priorityOption.checked = Boolean(isFixed);
+            priorityOption.disabled = !canSelect || Boolean(isFixed);
+        });
+    }
+
     function selectPatient(option) {
         patientOptions.forEach(function(item) { item.classList.toggle("is-selected", item === option); });
         if (patientId) patientId.value = option ? (option.getAttribute("data-id") || "") : "";
         if (patientName) patientName.value = option ? (option.getAttribute("data-name") || "") : "";
         if (patientCode) patientCode.value = option ? (option.getAttribute("data-patient-code") || "") : "";
         if (patientContact) patientContact.value = option ? (option.getAttribute("data-contact") || "") : "";
-        var isSenior = option && option.getAttribute("data-is-senior") === "1";
-        var isPregnant = option && option.getAttribute("data-is-pregnant") === "1";
-        var isPwd = option && option.getAttribute("data-is-pwd") === "1";
-        priorityOptions.forEach(function(priorityOption) {
-            priorityOption.checked = false;
-        });
-        var seniorOption = priorityOptions.find(function(priorityOption) {
-            return priorityOption.value === "senior";
-        });
-        if (seniorOption) seniorOption.checked = Boolean(isSenior);
-        var pregnantOption = priorityOptions.find(function(priorityOption) {
-            return priorityOption.value === "pregnant";
-        });
-        if (pregnantOption) pregnantOption.checked = Boolean(isPregnant);
-        var pwdOption = priorityOptions.find(function(priorityOption) {
-            return priorityOption.value === "pwd";
-        });
-        if (pwdOption) pwdOption.checked = Boolean(isPwd);
+        updatePriorityOptions(option);
     }
 
     function filterPatients() {
@@ -1821,6 +1840,7 @@ document.addEventListener("DOMContentLoaded", function () {
             }
         });
     }
+    updatePriorityOptions(null);
     renderCategories();
 });
 ';
@@ -2140,6 +2160,7 @@ include 'includes/header.php';
                                     data-contact="<?php echo htmlspecialchars($patientContact, ENT_QUOTES, 'UTF-8'); ?>"
                                     data-patient-code="<?php echo htmlspecialchars($patientCode, ENT_QUOTES, 'UTF-8'); ?>"
                                     data-is-senior="<?php echo queue_patient_is_senior($patient) ? '1' : '0'; ?>"
+                                    data-is-female="<?php echo queue_patient_is_female($patient) ? '1' : '0'; ?>"
                                     data-is-pregnant="<?php echo strcasecmp(trim((string) ($patient['pregnancy_status'] ?? '')), 'Pregnant') === 0 ? '1' : '0'; ?>"
                                     data-is-pwd="<?php echo trim((string) ($patient['pwd_type'] ?? '')) !== '' ? '1' : '0'; ?>"
                                 >
@@ -2215,9 +2236,9 @@ include 'includes/header.php';
                             <div class="queue-priority-field">
                                 <span>Priority Type</span>
                                 <div class="queue-priority-options">
-                                    <label class="queue-priority-option"><input type="radio" name="priority_types[]" value="senior"> Senior</label>
-                                    <label class="queue-priority-option"><input type="radio" name="priority_types[]" value="pregnant"> Pregnant</label>
-                                    <label class="queue-priority-option"><input type="radio" name="priority_types[]" value="pwd"> PWD</label>
+                                    <label class="queue-priority-option"><input type="checkbox" name="priority_types[]" value="senior"> Senior</label>
+                                    <label class="queue-priority-option"><input type="checkbox" name="priority_types[]" value="pregnant"> Pregnant</label>
+                                    <label class="queue-priority-option"><input type="checkbox" name="priority_types[]" value="pwd"> PWD</label>
                                 </div>
                             </div>
                             <label>
