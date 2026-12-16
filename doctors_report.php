@@ -452,35 +452,35 @@ include __DIR__ . '/includes/header.php';
         <?php endif; ?>
     </section>
 
-    <?php if ($showReport): ?>
-        <div class="doctors-report-modal" role="dialog" aria-modal="true" aria-labelledby="doctorsReportPreviewTitle">
-            <div class="doctors-report-modal-card">
-                <div class="doctors-report-modal-actions">
-                    <a class="doctors-report-btn doctors-report-btn-primary" href="<?php echo htmlspecialchars(doctors_report_query(['download' => 'pdf'])); ?>">Download PDF</a>
-                    <button type="button" class="doctors-report-btn doctors-report-btn-primary" id="printDoctorsReport">Print Report</button>
-                    <a class="doctors-report-btn doctors-report-btn-secondary" href="<?php echo htmlspecialchars(doctors_report_query()); ?>">Close</a>
+</main>
+<?php if ($showReport): ?>
+    <div class="doctors-report-modal" role="dialog" aria-modal="true" aria-labelledby="doctorsReportPreviewTitle">
+        <div class="doctors-report-modal-card">
+            <div class="doctors-report-modal-actions">
+                <a class="doctors-report-btn doctors-report-btn-primary" href="<?php echo htmlspecialchars(doctors_report_query(['download' => 'pdf'])); ?>">Download PDF</a>
+                <button type="button" class="doctors-report-btn doctors-report-btn-primary" id="printDoctorsReport">Print Report</button>
+                <a class="doctors-report-btn doctors-report-btn-secondary" href="<?php echo htmlspecialchars(doctors_report_query()); ?>">Close</a>
+            </div>
+            <div class="doctors-report-preview" id="doctorsReportPreview">
+                <header class="doctors-report-preview-header">
+                    <img class="doctors-report-preview-logo" src="<?php echo htmlspecialchars($reportLogoPath); ?>" alt="Globalife clinic logo">
+                    <div><p class="doctors-report-preview-clinic"><?php echo htmlspecialchars((string) $clinicInfo['clinic_name']); ?></p><p class="doctors-report-preview-location"><?php echo htmlspecialchars((string) $clinicInfo['clinic_location']); ?></p><h2 class="doctors-report-preview-title" id="doctorsReportPreviewTitle">Doctors Report</h2></div>
+                </header>
+                <div class="doctors-report-preview-summary">
+                    <div><span>Doctor</span><strong><?php echo htmlspecialchars($summary['doctor']); ?></strong></div>
+                    <div><span>Date range</span><strong><?php echo htmlspecialchars($summary['period']); ?></strong></div>
+                    <div><span>Status</span><strong><?php echo htmlspecialchars($summary['status']); ?></strong></div>
+                    <div><span>Total appointments</span><strong><?php echo htmlspecialchars($summary['total']); ?></strong></div>
                 </div>
-                <div class="doctors-report-preview" id="doctorsReportPreview">
-                    <header class="doctors-report-preview-header">
-                        <img class="doctors-report-preview-logo" src="<?php echo htmlspecialchars($reportLogoPath); ?>" alt="Globalife clinic logo">
-                        <div><p class="doctors-report-preview-clinic"><?php echo htmlspecialchars((string) $clinicInfo['clinic_name']); ?></p><p class="doctors-report-preview-location"><?php echo htmlspecialchars((string) $clinicInfo['clinic_location']); ?></p><h2 class="doctors-report-preview-title" id="doctorsReportPreviewTitle">Doctors Report</h2></div>
-                    </header>
-                    <div class="doctors-report-preview-summary">
-                        <div><span>Doctor</span><strong><?php echo htmlspecialchars($summary['doctor']); ?></strong></div>
-                        <div><span>Date range</span><strong><?php echo htmlspecialchars($summary['period']); ?></strong></div>
-                        <div><span>Status</span><strong><?php echo htmlspecialchars($summary['status']); ?></strong></div>
-                        <div><span>Total appointments</span><strong><?php echo htmlspecialchars($summary['total']); ?></strong></div>
-                    </div>
-                    <div class="doctors-report-table-wrap">
-                        <table class="doctors-report-table"><thead><tr><th>Patient</th><th>Doctor</th><th>Schedule</th><th>Priority Type</th><th>Service</th><th>Status</th></tr></thead><tbody>
-                        <?php if (!$reportRows): ?><tr><td colspan="6" class="doctors-report-empty">No appointments found for the selected filters.</td></tr><?php else: foreach ($reportRows as $row): ?><tr><td><?php echo htmlspecialchars((string) $row['patient_name']); ?></td><td><?php echo htmlspecialchars((string) $row['doctor_name']); ?></td><td><?php echo htmlspecialchars(doctors_report_display_date((string) $row['appointment_date']) . ' ' . doctors_report_display_time((string) $row['appointment_time'])); ?></td><td><?php echo htmlspecialchars(doctors_report_priority($row)); ?></td><td>Doctor consultation</td><td><?php echo htmlspecialchars(doctors_report_status_label((string) $row['status'])); ?></td></tr><?php endforeach; endif; ?>
-                        </tbody></table>
-                    </div>
+                <div class="doctors-report-table-wrap">
+                    <table class="doctors-report-table"><thead><tr><th>Patient</th><th>Doctor</th><th>Schedule</th><th>Priority Type</th><th>Service</th><th>Status</th></tr></thead><tbody>
+                    <?php if (!$reportRows): ?><tr><td colspan="6" class="doctors-report-empty">No appointments found for the selected filters.</td></tr><?php else: foreach ($reportRows as $row): ?><tr><td><?php echo htmlspecialchars((string) $row['patient_name']); ?></td><td><?php echo htmlspecialchars((string) $row['doctor_name']); ?></td><td><?php echo htmlspecialchars(doctors_report_display_date((string) $row['appointment_date']) . ' ' . doctors_report_display_time((string) $row['appointment_time'])); ?></td><td><?php echo htmlspecialchars(doctors_report_priority($row)); ?></td><td>Doctor consultation</td><td><?php echo htmlspecialchars(doctors_report_status_label((string) $row['status'])); ?></td></tr><?php endforeach; endif; ?>
+                    </tbody></table>
                 </div>
             </div>
         </div>
-    <?php endif; ?>
-</main>
+    </div>
+<?php endif; ?>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     var reportForm = document.querySelector('.doctors-report-filters');
