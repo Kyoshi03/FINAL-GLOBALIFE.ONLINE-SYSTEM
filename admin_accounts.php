@@ -427,7 +427,7 @@ body{background:#f4f8fb;color:#1f343d}
 .account-status{display:flex;align-items:center}
 .account-actions{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0}
 .role-badge,.state-badge{display:inline-flex;align-items:center;min-height:27px;border-radius:14px;padding:4px 9px;font-size:.72rem;font-weight:900;text-transform:uppercase}
-.role-badge.admin,.role-badge.doctor{background:#e7f2ff;color:#0066cc}
+.role-badge.admin{background:#ddf7f3;color:#0f766e}.role-badge.doctor{background:#e7f2ff;color:#0066cc}
 .role-badge.patient{background:#f2eaff;color:#6f42c1}
 .state-badge.active{background:#e5f6eb;color:#17643a}
 .state-badge.inactive{background:#fdecef;color:#a51220}
