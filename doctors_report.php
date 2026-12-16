@@ -487,6 +487,13 @@ include __DIR__ . '/includes/header.php';
 </main>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
+    var reportForm = document.querySelector('.doctors-report-filters');
+    var doctorSelect = document.getElementById('doctorsReportDoctor');
+    if (reportForm && doctorSelect) {
+        doctorSelect.addEventListener('change', function () {
+            reportForm.submit();
+        });
+    }
     var dateSelect = document.getElementById('doctorsReportDateRange');
     var customRange = document.getElementById('doctorsReportCustomRange');
     if (dateSelect && customRange) {
