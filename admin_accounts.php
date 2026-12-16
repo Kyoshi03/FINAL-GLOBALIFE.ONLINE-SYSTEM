@@ -175,7 +175,7 @@ $result = $conn->query(
     "SELECT id, username, {$userNameSql} AS full_name, first_name, middle_name, last_name, suffix,
             CASE WHEN role = 'receptionist' THEN 'admin' ELSE role END AS role,
             email, phone, profile_photo, profile_updated_at,
-            gender, date_of_birth, age, civil_status, pregnancy_status, pwd_type, address, barangay, city,
+            gender, date_of_birth, age, civil_status, pregnancy_status, pregnancy_lmp_date, pregnancy_edd_date, pwd_type, address, barangay, city,
             emergency_contact_name, emergency_contact_relationship, emergency_contact_number,
             created_at, COALESCE(is_active, 1) AS is_active
      FROM users
@@ -356,6 +356,9 @@ foreach ($users as $user) {
         'age' => (isset($user['age']) && $user['age'] !== null && $user['age'] !== '') ? (string) (int) $user['age'] : 'Not provided',
         'date_of_birth' => admin_accounts_patient_date($user['date_of_birth'] ?? null),
         'priority_types' => $priorityTypes,
+        'is_pregnant' => strcasecmp(trim((string) ($user['pregnancy_status'] ?? '')), 'Pregnant') === 0,
+        'pregnancy_lmp_date' => admin_accounts_patient_date($user['pregnancy_lmp_date'] ?? null),
+        'pregnancy_edd_date' => admin_accounts_patient_date($user['pregnancy_edd_date'] ?? null),
         'civil_status' => admin_accounts_patient_value($user['civil_status'] ?? null),
         'address' => admin_accounts_patient_value($user['address'] ?? null),
         'location' => admin_accounts_patient_value(trim(implode(', ', array_filter([
@@ -993,6 +996,12 @@ document.addEventListener("DOMContentLoaded", function () {
             { icon: iconPhone, label: "Contact Number", value: profile.emergency_number },
             { icon: iconCalendar, label: "Registered", value: formatPatientDate(profile.created_at) }
         ];
+        if (profile.is_pregnant) {
+            items.push(
+                { icon: iconCalendar, label: "Last Menstrual Period", value: formatPatientDate(profile.pregnancy_lmp_date) },
+                { icon: iconCalendar, label: "Estimated Date of Delivery", value: formatPatientDate(profile.pregnancy_edd_date) }
+            );
+        }
         patientModalInfo.innerHTML = items.map(function (item) {
             const emptyClass = isMutedPatientValue(item.value) ? " is-empty" : "";
             return \'<div class="patient-info-row">\' +
