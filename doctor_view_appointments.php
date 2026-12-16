@@ -32,6 +32,31 @@ $patientNameSql = dbUsersNameExpression('p');
 $doctorNameSql = dbUsersNameExpression('d');
 $headerDoctorNameSql = dbUsersNameExpression('u');
 $userNameSql = dbUsersNameExpression();
+$doctorQueueNumberSql = "COALESCE(
+    (
+        SELECT linked_queue.queue_number
+        FROM clinic_queue linked_queue
+        WHERE linked_queue.appointment_id = a.id
+        ORDER BY linked_queue.id DESC
+        LIMIT 1
+    ),
+    (
+        SELECT walkin_queue.queue_number
+        FROM clinic_queue walkin_queue
+        WHERE walkin_queue.appointment_id IS NULL
+          AND walkin_queue.patient_id = a.patient_id
+          AND walkin_queue.queue_date = a.appointment_date
+          AND walkin_queue.queue_type = 'walk_in'
+          AND walkin_queue.status <> 'cancelled'
+          AND (
+              LOWER(COALESCE(walkin_queue.service, '')) LIKE '%consult%'
+              OR LOWER(COALESCE(walkin_queue.service, '')) LIKE '%doctor%'
+              OR LOWER(COALESCE(walkin_queue.service, '')) = 'general consultation'
+          )
+        ORDER BY walkin_queue.id DESC
+        LIMIT 1
+    )
+)";
 $rejectedRescheduleJoin = appointment_reschedule_rejected_join_sql();
 $adminRescheduleJoin = appointment_reschedule_admin_join_sql();
 
@@ -96,7 +121,7 @@ if ($userRole === 'patient') {
                             p.profile_photo,
                             p.profile_updated_at,
                             {$doctorNameSql} as doctor_name,
-                            q.queue_number,
+                            {$doctorQueueNumberSql} AS queue_number,
                             rr.id AS reschedule_request_id, rr.original_date AS reschedule_original_date,
                             rr.original_time AS reschedule_original_time,
                             rr.requested_date AS reschedule_requested_date,
@@ -111,7 +136,6 @@ if ($userRole === 'patient') {
                             FROM appointments a 
                             JOIN users p ON a.patient_id = p.id 
                             LEFT JOIN users d ON a.doctor_id = d.id 
-                            LEFT JOIN clinic_queue q ON q.appointment_id = a.id
                             {$pendingRescheduleJoin}
                             {$rejectedRescheduleJoin}
                            {$adminRescheduleJoin}
