@@ -3134,6 +3134,7 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
             'clinic_information.php' => ['parent' => 'Settings', 'title' => 'Clinic Information'],
             'email_sms.php' => ['parent' => 'Settings', 'title' => 'Email/SMS Settings'],
             'slot_management.php' => ['parent' => 'Settings', 'title' => 'Slot Management'],
+            'admin_doctors.php' => ['parent' => 'Manage Doctors', 'title' => 'Doctor List'],
             'doctors_report.php' => ['parent' => 'Manage Doctors', 'title' => 'Doctors Report'],
         ];
         if (($currentUser['role'] ?? '') === 'admin' && isset($topbarParentPages[$currentPage])) {
