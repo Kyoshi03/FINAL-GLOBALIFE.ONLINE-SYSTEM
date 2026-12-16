@@ -3109,7 +3109,9 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
             $patientTopbarSettingsHref = 'clinic_information';
         } elseif ($currentPage === 'admin_lab_services.php' || $currentPage === 'receptionist_lab_services.php') {
             $patientTopbarTitle = 'Laboratory Services';
-        } elseif ($currentPage === 'admin_doctors.php' || $currentPage === 'receptionist_doctors.php' || $currentPage === 'doctor_schedules.php') {
+        } elseif ($currentPage === 'admin_doctors.php') {
+            $patientTopbarTitle = 'Doctor List';
+        } elseif ($currentPage === 'receptionist_doctors.php' || $currentPage === 'doctor_schedules.php') {
             $patientTopbarTitle = 'Manage Doctors';
         } elseif ($currentPage === 'doctors_report.php') {
             $patientTopbarTitle = 'Doctors Report';
