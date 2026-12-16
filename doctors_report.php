@@ -329,6 +329,7 @@ $totalPages = max(1, (int) ceil($totalRows / $pageSize));
 $page = min($page, $totalPages);
 $visibleRows = array_slice($reportRows, ($page - 1) * $pageSize, $pageSize);
 $showReport = (string) ($_GET['generate_report'] ?? '') === '1';
+$showFilterSuccess = (string) ($_GET['filter_applied'] ?? '') === '1';
 $reportLogoPath = clinic_info_logo_web_path($clinicInfo);
 
 function doctors_report_query(array $extra = []): string {
@@ -355,6 +356,7 @@ $additionalStyles = patientAvatarStyles() . '
     .doctors-report-btn{min-height:48px;padding:0 14px;border:1px solid transparent;border-radius:10px;font:inherit;font-weight:800;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}.doctors-report-btn-primary{color:#fff;background:linear-gradient(135deg,#42c3dd,#007cbb);box-shadow:0 8px 16px rgba(0,124,187,.15)}.doctors-report-btn-secondary{color:#0066ad;background:#fff;border-color:#cfe1ee}.doctors-report-btn-primary:hover,.doctors-report-btn-secondary:hover{transform:translateY(-1px);filter:brightness(1.02)}
     .doctors-report-table-card{padding:30px 36px 20px}.doctors-report-count{font-size:.875rem;font-weight:500;color:#708792}.doctors-report-table-wrap{overflow-x:auto}.doctors-report-table{width:100%;min-width:980px;border-collapse:collapse}.doctors-report-table th{text-align:left;padding:0 14px 18px;border-bottom:1px solid #dce8f0;color:#6b8799;font-size:.83rem;letter-spacing:.08em;text-transform:uppercase}.doctors-report-table td{padding:16px 14px;border-bottom:1px solid #e0ebf2;color:#365f78;vertical-align:middle}.doctors-report-table tbody tr:hover{background:#f7fbfe}.doctors-report-patient{display:flex;align-items:center;gap:10px;min-width:170px}.doctors-report-patient strong{color:#0668bf;font-size:1rem}.doctors-report-doctor{min-width:145px}.doctors-report-schedule strong{display:block;color:#0c304b;font-size:.98rem}.doctors-report-schedule span{display:block;margin-top:4px;color:#607b8d}.doctors-report-priority{white-space:nowrap}.doctors-report-service{min-width:160px}.doctors-report-status{text-align:left}.doctors-report-status-badge{display:inline-flex;align-items:center;padding:8px 12px;border-radius:999px;font-size:.78rem;font-weight:900;text-transform:uppercase;letter-spacing:.03em}.doctors-report-status-badge.pending{background:#fff0c8;color:#a06400}.doctors-report-status-badge.confirmed{background:#e4f0ff;color:#0065bf}.doctors-report-status-badge.completed{background:#dff6e8;color:#087b3f}.doctors-report-status-badge.cancelled{background:#fde8ed;color:#bd1734}.doctors-report-empty{padding:48px 16px;text-align:center;color:#718999}.doctors-report-pagination-footer{display:flex;align-items:center;justify-content:space-between;gap:14px;padding-top:18px;margin-top:4px;border-top:1px solid #eef3f6}.doctors-report-pagination{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:0}.doctors-report-page-btn{width:36px;height:36px;min-width:36px;padding:0;border:1px solid #dce8ef;border-radius:7px;background:#fff;color:#0b4f80;font:inherit;font-size:.875rem;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}.doctors-report-page-btn:hover:not(.disabled){border-color:#0f7cc2;color:#0066cc}.doctors-report-page-btn.active{border-color:#0066cc;background:#0066cc;color:#fff;box-shadow:0 10px 20px rgba(0,102,204,.18)}.doctors-report-page-btn.disabled{opacity:.45;color:#0b4f80;pointer-events:none;background:#fff}.doctors-report-modal{position:fixed;inset:0;z-index:5000;background:rgba(5,32,52,.62);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box}.doctors-report-modal-card{width:min(1100px,100%);max-height:calc(100vh - 40px);overflow:auto;background:#fff;border:1px solid #dce8ef;border-radius:12px;box-shadow:0 24px 70px rgba(7,59,76,.28);padding:0}.doctors-report-modal-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:14px 20px;border-bottom:1px solid #e6eef4;background:#fbfdff;margin:0}.doctors-report-modal-actions .doctors-report-btn{min-height:38px;padding:0 13px;border-radius:8px;font-size:.82rem}.doctors-report-preview{padding:28px 30px 34px;color:#10233f}.doctors-report-preview-header{display:flex;align-items:center;gap:14px;border:0;border-bottom:0;padding:0}.doctors-report-preview-logo{width:58px;height:58px;flex:0 0 58px;object-fit:contain}.doctors-report-preview-header p{margin:0}.doctors-report-preview-clinic{color:#0066cc;font-weight:800;font-size:.86rem}.doctors-report-preview-location{color:#60758a;font-size:.72rem;margin:0 0 5px!important}.doctors-report-preview-title{margin:0;color:#073b4c;font-size:1.3rem;line-height:1.2}.doctors-report-preview-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 18px;margin:20px 0;padding:14px 16px;border:1px solid #dce8ef;border-radius:8px;background:#f7fbfe}.doctors-report-preview-summary div{display:grid;gap:3px;min-width:0}.doctors-report-preview-summary span{display:block;color:#708792;font-size:.68rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase}.doctors-report-preview-summary strong{display:block;margin-top:0;color:#10233f;font-size:.82rem;font-weight:700;overflow-wrap:anywhere}.doctors-report-preview .doctors-report-table{min-width:760px;table-layout:fixed;border-collapse:collapse}.doctors-report-preview .doctors-report-table th,.doctors-report-preview .doctors-report-table td{padding:9px 8px;border:1px solid #dce8ef;text-align:left;vertical-align:top;font-size:.76rem;overflow-wrap:anywhere}.doctors-report-preview .doctors-report-table th{background:#eaf7ff;color:#426a7e;font-size:.66rem;font-weight:800;letter-spacing:.03em;text-transform:uppercase}.doctors-report-preview .doctors-report-table .doctors-report-status-badge{padding:3px 7px;font-size:.59rem;white-space:nowrap}.doctors-report-preview .doctors-report-table th:nth-child(1),.doctors-report-preview .doctors-report-table td:nth-child(1){width:20%}.doctors-report-preview .doctors-report-table th:nth-child(2),.doctors-report-preview .doctors-report-table td:nth-child(2){width:20%}.doctors-report-preview .doctors-report-table th:nth-child(3),.doctors-report-preview .doctors-report-table td:nth-child(3){width:21%}.doctors-report-preview .doctors-report-table th:nth-child(4),.doctors-report-preview .doctors-report-table td:nth-child(4){width:15%}.doctors-report-preview .doctors-report-table th:nth-child(5),.doctors-report-preview .doctors-report-table td:nth-child(5){width:16%}.doctors-report-preview .doctors-report-table th:nth-child(6),.doctors-report-preview .doctors-report-table td:nth-child(6){width:8%}
     body.app-layout .doctors-report-modal{position:fixed!important;inset:0!important;left:0!important;top:0!important;right:0!important;bottom:0!important;width:100vw!important;height:100vh!important;min-height:100vh;margin:0!important;z-index:99999!important}
+    .doctors-report-success-modal{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;background:rgba(5,32,52,.58);backdrop-filter:blur(4px)}.doctors-report-success-card{width:min(420px,100%);padding:30px 26px 26px;border:1px solid #d8e6ed;border-radius:14px;background:#fff;box-shadow:0 24px 70px rgba(7,24,38,.26);text-align:center}.doctors-report-success-icon{display:inline-grid;place-items:center;width:60px;height:60px;margin-bottom:14px;border-radius:50%;background:#dcf7e7;color:#148047;font-size:2rem;font-weight:950}.doctors-report-success-card h2{margin:0 0 8px;color:#073b4c;font-size:1.3rem}.doctors-report-success-card p{margin:0 0 20px;color:#60727d;line-height:1.45}.doctors-report-success-card .doctors-report-btn{min-width:120px;min-height:42px}
     @media (max-width:900px){.doctors-report-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.doctors-report-actions{grid-column:1 / -1}.doctors-report-actions .doctors-report-btn{width:auto}}
     @media (max-width:700px){.doctors-report-page{padding:10px 12px 36px}.doctors-report-filter-card,.doctors-report-table-card{padding:20px 16px;border-radius:14px}.doctors-report-filters{grid-template-columns:1fr;gap:14px}.doctors-report-actions{grid-column:1;display:grid;grid-template-columns:1fr}.doctors-report-actions .doctors-report-btn{width:100%}.doctors-report-custom-range{grid-template-columns:1fr}.doctors-report-pagination-footer{align-items:flex-start;flex-direction:column}.doctors-report-pagination{justify-content:center;flex-wrap:wrap;width:100%}.doctors-report-preview{padding:20px 16px 24px}.doctors-report-preview-summary{grid-template-columns:1fr 1fr}.doctors-report-modal{padding:10px}.doctors-report-modal-actions{justify-content:stretch;flex-wrap:wrap}.doctors-report-modal-actions .doctors-report-btn{flex:1 1 150px}.doctors-report-preview-header{align-items:flex-start}.doctors-report-preview-title{font-size:1.2rem}}
     @media print{body{background:#fff!important}.doctors-report-modal{position:static;padding:0;background:#fff}.doctors-report-modal-card{max-height:none;overflow:visible;box-shadow:none;padding:0;width:100%}.doctors-report-modal-actions,.doctors-report-page>*:not(.doctors-report-modal){display:none!important}.doctors-report-preview-summary{grid-template-columns:repeat(4,1fr)}.doctors-report-preview .doctors-report-table{min-width:0;width:100%;font-size:9pt}.doctors-report-preview .doctors-report-table th,.doctors-report-preview .doctors-report-table td{padding:7px 5px}.doctors-report-preview .doctors-report-table thead{display:table-header-group}.doctors-report-preview .doctors-report-table tr{break-inside:avoid}.doctors-report-preview{color:#000}}
@@ -408,7 +410,7 @@ include __DIR__ . '/includes/header.php';
                 </select>
             </div>
             <div class="doctors-report-actions">
-                <button type="submit" class="doctors-report-btn doctors-report-btn-primary">Apply Filter</button>
+                <button type="submit" name="filter_applied" value="1" class="doctors-report-btn doctors-report-btn-primary">Apply Filter</button>
                 <a href="doctors_report" class="doctors-report-btn doctors-report-btn-secondary">Reset</a>
                 <button type="submit" name="generate_report" value="1" class="doctors-report-btn doctors-report-btn-primary">Generate Report</button>
             </div>
@@ -485,6 +487,16 @@ include __DIR__ . '/includes/header.php';
         </div>
     </div>
 <?php endif; ?>
+<?php if ($showFilterSuccess): ?>
+    <div class="doctors-report-success-modal" id="doctorsReportFilterSuccess" role="dialog" aria-modal="true" aria-labelledby="doctorsReportFilterSuccessTitle">
+        <div class="doctors-report-success-card">
+            <span class="doctors-report-success-icon" aria-hidden="true">✓</span>
+            <h2 id="doctorsReportFilterSuccessTitle">Filters Applied</h2>
+            <p>The selected filters were applied successfully.</p>
+            <button type="button" class="doctors-report-btn doctors-report-btn-primary" id="doctorsReportFilterSuccessOk">OK</button>
+        </div>
+    </div>
+<?php endif; ?>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     var reportForm = document.querySelector('.doctors-report-filters');
@@ -529,6 +541,29 @@ document.addEventListener('DOMContentLoaded', function () {
         };
         dateFromInput.addEventListener('change', submitCustomRange);
         dateToInput.addEventListener('change', submitCustomRange);
+    }
+    var filterSuccessModal = document.getElementById('doctorsReportFilterSuccess');
+    var filterSuccessOk = document.getElementById('doctorsReportFilterSuccessOk');
+    if (filterSuccessModal) {
+        var closeFilterSuccess = function () {
+            filterSuccessModal.style.display = 'none';
+            filterSuccessModal.setAttribute('aria-hidden', 'true');
+        };
+        if (filterSuccessOk) {
+            filterSuccessOk.addEventListener('click', closeFilterSuccess);
+            filterSuccessOk.focus();
+        }
+        filterSuccessModal.addEventListener('click', function (event) {
+            if (event.target === filterSuccessModal) closeFilterSuccess();
+        });
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') closeFilterSuccess();
+        });
+        var filterUrl = new URL(window.location.href);
+        filterUrl.searchParams.delete('filter_applied');
+        if (window.history && window.history.replaceState) {
+            window.history.replaceState({}, document.title, filterUrl.toString());
+        }
     }
     var printButton = document.getElementById('printDoctorsReport');
     var preview = document.getElementById('doctorsReportPreview');
