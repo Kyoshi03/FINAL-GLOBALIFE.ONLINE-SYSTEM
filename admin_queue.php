@@ -1489,7 +1489,7 @@ document.addEventListener("DOMContentLoaded", function () {
         priorityOptions.forEach(function(priorityOption) {
             var type = priorityOption.value;
             var canSelect = type === "senior" ? isSenior : type === "pregnant" ? isFemale : type === "pwd" ? isPwd : false;
-            var isFixed = type === "senior" ? isSenior : type === "pregnant" ? isPregnant : type === "pwd" ? isPwd : false;
+            var isFixed = type === "senior" ? isSenior : type === "pregnant" ? false : type === "pwd" ? isPwd : false;
             priorityOption.checked = Boolean(isFixed);
             priorityOption.disabled = !canSelect || Boolean(isFixed);
         });
