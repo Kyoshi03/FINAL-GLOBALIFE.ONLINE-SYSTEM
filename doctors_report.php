@@ -499,7 +499,36 @@ document.addEventListener('DOMContentLoaded', function () {
     if (dateSelect && customRange) {
         dateSelect.addEventListener('change', function () {
             customRange.classList.toggle('is-visible', dateSelect.value === 'custom');
+            if (dateSelect.value !== 'custom' && reportForm) {
+                reportForm.submit();
+            }
         });
+    }
+    var statusSelect = document.getElementById('doctorsReportStatus');
+    if (statusSelect && reportForm) {
+        statusSelect.addEventListener('change', function () {
+            reportForm.submit();
+        });
+    }
+    var searchInput = document.getElementById('doctorsReportSearch');
+    if (searchInput && reportForm) {
+        searchInput.addEventListener('keydown', function (event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                reportForm.submit();
+            }
+        });
+    }
+    var dateFromInput = document.getElementById('doctorsReportDateFrom');
+    var dateToInput = document.getElementById('doctorsReportDateTo');
+    if (dateFromInput && dateToInput && reportForm) {
+        var submitCustomRange = function () {
+            if (dateSelect && dateSelect.value === 'custom' && dateFromInput.value && dateToInput.value) {
+                reportForm.submit();
+            }
+        };
+        dateFromInput.addEventListener('change', submitCustomRange);
+        dateToInput.addEventListener('change', submitCustomRange);
     }
     var printButton = document.getElementById('printDoctorsReport');
     var preview = document.getElementById('doctorsReportPreview');
