@@ -1,0 +1,487 @@
+<?php
+require_once __DIR__ . '/includes/session.php';
+checkRole('admin');
+require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/includes/patient_profile_photo.php';
+require_once __DIR__ . '/includes/clinic_info.php';
+require_once __DIR__ . '/includes/doctor_pdf_export.php';
+
+$currentUser = getCurrentUser();
+$pageTitle = 'Doctors Report | Globalife Medical Laboratory & Polyclinic';
+$conn = getDBConnection();
+$clinicInfo = clinic_info_get($conn);
+$patientNameSql = dbUsersNameExpression('p');
+$doctorNameSql = dbUsersNameExpression('d');
+$today = new DateTimeImmutable('today', new DateTimeZone('Asia/Manila'));
+
+function doctors_report_valid_date(string $value): bool {
+    $date = DateTimeImmutable::createFromFormat('!Y-m-d', $value);
+    return $date instanceof DateTimeImmutable && $date->format('Y-m-d') === $value;
+}
+
+function doctors_report_date_bounds(string $range, string $requestedFrom, string $requestedTo, DateTimeImmutable $today): array {
+    $range = strtolower(trim($range));
+    $from = '';
+    $to = '';
+    if ($range === 'today') {
+        $from = $to = $today->format('Y-m-d');
+    } elseif ($range === 'yesterday') {
+        $date = $today->modify('-1 day')->format('Y-m-d');
+        $from = $to = $date;
+    } elseif ($range === 'this_week') {
+        $from = $today->modify('monday this week')->format('Y-m-d');
+        $to = $today->modify('sunday this week')->format('Y-m-d');
+    } elseif ($range === 'this_month') {
+        $from = $today->modify('first day of this month')->format('Y-m-d');
+        $to = $today->modify('last day of this month')->format('Y-m-d');
+    } elseif ($range === 'this_quarter') {
+        $month = (int) $today->format('n');
+        $quarterStartMonth = 1 + (int) (floor(($month - 1) / 3) * 3);
+        $from = $today->setDate((int) $today->format('Y'), $quarterStartMonth, 1)->format('Y-m-d');
+        $to = $today->setDate((int) $today->format('Y'), $quarterStartMonth + 2, 1)->modify('last day of this month')->format('Y-m-d');
+    } elseif ($range === 'this_year') {
+        $from = $today->setDate((int) $today->format('Y'), 1, 1)->format('Y-m-d');
+        $to = $today->setDate((int) $today->format('Y'), 12, 31)->format('Y-m-d');
+    } elseif ($range === 'custom') {
+        $from = doctors_report_valid_date($requestedFrom) ? $requestedFrom : '';
+        $to = doctors_report_valid_date($requestedTo) ? $requestedTo : '';
+        if ($from !== '' && $to !== '' && $from > $to) {
+            [$from, $to] = [$to, $from];
+        }
+    }
+    return [$from, $to];
+}
+
+function doctors_report_status_label(string $status): string {
+    return ucfirst(strtolower(trim($status)));
+}
+
+function doctors_report_priority(array $patient): string {
+    $priority = [];
+    $dob = trim((string) ($patient['date_of_birth'] ?? ''));
+    if ($dob !== '' && $dob !== '0000-00-00') {
+        try {
+            $birthDate = new DateTimeImmutable($dob);
+            $today = new DateTimeImmutable('today', new DateTimeZone('Asia/Manila'));
+            if ($birthDate <= $today && $birthDate->diff($today)->y >= 60) {
+                $priority[] = 'Senior';
+            }
+        } catch (Throwable $exception) {
+            // Use the stored age below when the date of birth is invalid.
+        }
+    } elseif ((int) ($patient['age'] ?? 0) >= 60) {
+        $priority[] = 'Senior';
+    }
+    if (strcasecmp(trim((string) ($patient['pregnancy_status'] ?? '')), 'Pregnant') === 0) {
+        $priority[] = 'Pregnant';
+    }
+    if (trim((string) ($patient['pwd_type'] ?? '')) !== '') {
+        $priority[] = 'PWD';
+    }
+    return $priority ? implode(' / ', $priority) : '—';
+}
+
+function doctors_report_display_date(string $date): string {
+    $timestamp = strtotime($date);
+    return $timestamp ? date('F j, Y', $timestamp) : '—';
+}
+
+function doctors_report_display_time(string $time): string {
+    $timestamp = strtotime($time);
+    return $timestamp ? date('g:i A', $timestamp) : '—';
+}
+
+function doctors_report_summary_period(string $range, string $from, string $to): string {
+    if ($range === 'all' || ($from === '' && $to === '')) {
+        return 'All dates';
+    }
+    if ($from !== '' && $to !== '') {
+        return $from === $to ? doctors_report_display_date($from) : doctors_report_display_date($from) . ' - ' . doctors_report_display_date($to);
+    }
+    return $from !== '' ? 'From ' . doctors_report_display_date($from) : 'Until ' . doctors_report_display_date($to);
+}
+
+function doctors_report_pdf_build(array $streams, ?array $image = null): string {
+    $objects = [
+        '<< /Type /Catalog /Pages 2 0 R >>',
+        '',
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+        '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
+    ];
+    $imageObjectNumber = null;
+    if ($image) {
+        $imageObjectNumber = count($objects) + 1;
+        $objects[] = '<< /Type /XObject /Subtype /Image /Width ' . (int) $image['width']
+            . ' /Height ' . (int) $image['height']
+            . ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter ' . ($image['filter'] ?? '/FlateDecode')
+            . ' /Length ' . strlen($image['data']) . " >>\nstream\n" . $image['data'] . "\nendstream";
+    }
+    $pageRefs = [];
+    foreach ($streams as $stream) {
+        $pageObjectNumber = count($objects) + 1;
+        $contentObjectNumber = $pageObjectNumber + 1;
+        $pageRefs[] = $pageObjectNumber . ' 0 R';
+        $resources = '/Font << /F1 3 0 R /F2 4 0 R >>';
+        if ($imageObjectNumber !== null) {
+            $resources .= ' /XObject << /Im1 ' . $imageObjectNumber . ' 0 R >>';
+        }
+        $objects[] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << ' . $resources . ' >> /Contents ' . $contentObjectNumber . ' 0 R >>';
+        $objects[] = '<< /Length ' . strlen($stream) . " >>\nstream\n" . $stream . "\nendstream";
+    }
+    if (!$pageRefs) {
+        $streams = [''];
+        return doctors_report_pdf_build($streams, $image);
+    }
+    $objects[1] = '<< /Type /Pages /Kids [' . implode(' ', $pageRefs) . '] /Count ' . count($pageRefs) . ' >>';
+    $pdf = "%PDF-1.4\n";
+    $offsets = [0];
+    foreach ($objects as $index => $object) {
+        $offsets[] = strlen($pdf);
+        $pdf .= ($index + 1) . " 0 obj\n" . $object . "\nendobj\n";
+    }
+    $xref = strlen($pdf);
+    $pdf .= "xref\n0 " . (count($objects) + 1) . "\n0000000000 65535 f \n";
+    for ($index = 1; $index <= count($objects); $index++) {
+        $pdf .= sprintf('%010d 00000 n \n', $offsets[$index]);
+    }
+    $pdf .= "trailer\n<< /Size " . (count($objects) + 1) . " /Root 1 0 R >>\nstartxref\n" . $xref . "\n%%EOF";
+    return $pdf;
+}
+
+function doctors_report_pdf_output(array $rows, array $summary, array $clinicInfo): void {
+    $streams = [];
+    $logo = clinic_pdf_image(clinic_info_logo_file_path($clinicInfo));
+    $chunks = array_chunk($rows, 22);
+    if (!$chunks) {
+        $chunks = [[]];
+    }
+    foreach ($chunks as $chunk) {
+        $ops = [];
+        $headerX = 42;
+        if ($logo) {
+            $ops[] = "q 34 0 0 34 42 775 cm /Im1 Do Q";
+            $headerX = 86;
+        }
+        clinic_pdf_text($ops, $headerX, 800, 16, (string) ($clinicInfo['clinic_name'] ?? 'Globalife Medical Laboratory & Polyclinic'), true);
+        clinic_pdf_text($ops, $headerX, 780, 12, 'Doctors Report', true);
+        clinic_pdf_text($ops, 42, 764, 8.5, 'Doctor: ' . $summary['doctor']);
+        clinic_pdf_text($ops, 250, 764, 8.5, 'Period: ' . $summary['period']);
+        clinic_pdf_text($ops, 42, 749, 8.5, 'Status: ' . $summary['status']);
+        clinic_pdf_text($ops, 250, 749, 8.5, 'Total appointments: ' . $summary['total']);
+        clinic_pdf_text($ops, 42, 734, 8.5, 'Generated: ' . $summary['generated']);
+        clinic_pdf_line($ops, 42, 722, 553, 722, 1.1);
+        $columns = [42, 132, 232, 332, 432, 505];
+        $headers = ['Patient', 'Doctor', 'Schedule', 'Priority', 'Service', 'Status'];
+        foreach ($headers as $index => $header) {
+            clinic_pdf_text($ops, $columns[$index], 705, 7.5, $header, true);
+        }
+        clinic_pdf_line($ops, 42, 697, 553, 697, 0.6);
+        $y = 681;
+        if (!$chunk) {
+            clinic_pdf_text($ops, 42, $y, 9, 'No appointments found for the selected filters.');
+        }
+        foreach ($chunk as $row) {
+            $values = [
+                (string) $row['patient_name'],
+                (string) $row['doctor_name'],
+                doctors_report_display_date((string) $row['appointment_date']) . ' ' . doctors_report_display_time((string) $row['appointment_time']),
+                doctors_report_priority($row),
+                'Doctor consultation',
+                doctors_report_status_label((string) $row['status']),
+            ];
+            foreach ($values as $index => $value) {
+                $text = clinic_pdf_clean($value);
+                $maxLength = $index === 0 || $index === 1 ? 17 : 15;
+                if (strlen($text) > $maxLength) {
+                    $text = substr($text, 0, $maxLength - 3) . '...';
+                }
+                clinic_pdf_text($ops, $columns[$index], $y, 7.5, $text);
+            }
+            clinic_pdf_line($ops, 42, $y - 6, 553, $y - 6, 0.25);
+            $y -= 25;
+        }
+        clinic_pdf_line($ops, 42, 46, 553, 46, 0.45);
+        clinic_pdf_text($ops, 42, 31, 7, 'Generated by the Globalife Clinic System.');
+        $streams[] = implode("\n", $ops);
+    }
+    $pdf = doctors_report_pdf_build($streams, $logo);
+    while (ob_get_level() > 0) {
+        ob_end_clean();
+    }
+    header('Content-Type: application/pdf');
+    header('Content-Disposition: attachment; filename="Doctors_Report_' . date('Y-m-d') . '.pdf"');
+    header('Content-Length: ' . strlen($pdf));
+    echo $pdf;
+    exit;
+}
+
+$doctorFilter = (int) ($_GET['doctor_id'] ?? 0);
+$dateRange = strtolower(trim((string) ($_GET['date_range'] ?? 'all')));
+$allowedDateRanges = ['all', 'today', 'yesterday', 'this_week', 'this_month', 'this_quarter', 'this_year', 'custom'];
+if (!in_array($dateRange, $allowedDateRanges, true)) {
+    $dateRange = 'all';
+}
+$requestedFrom = trim((string) ($_GET['date_from'] ?? ''));
+$requestedTo = trim((string) ($_GET['date_to'] ?? ''));
+[$dateFrom, $dateTo] = doctors_report_date_bounds($dateRange, $requestedFrom, $requestedTo, $today);
+$statusFilter = strtolower(trim((string) ($_GET['status'] ?? '')));
+$allowedStatuses = ['pending', 'confirmed', 'completed', 'cancelled'];
+if (!in_array($statusFilter, $allowedStatuses, true)) {
+    $statusFilter = '';
+}
+
+$doctors = [];
+$doctorResult = $conn->query("SELECT id, {$doctorNameSql} AS doctor_name FROM users WHERE role = 'doctor' ORDER BY {$doctorNameSql} ASC");
+if ($doctorResult) {
+    while ($doctor = $doctorResult->fetch_assoc()) {
+        $doctors[] = $doctor;
+    }
+}
+if ($doctorFilter > 0 && !array_filter($doctors, static fn (array $doctor): bool => (int) $doctor['id'] === $doctorFilter)) {
+    $doctorFilter = 0;
+}
+
+$where = ["a.booking_type = 'consultation'", 'a.doctor_id IS NOT NULL', "d.role = 'doctor'", "p.role = 'patient'"];
+$params = [];
+$types = '';
+if ($doctorFilter > 0) {
+    $where[] = 'a.doctor_id = ?';
+    $params[] = $doctorFilter;
+    $types .= 'i';
+}
+if ($dateFrom !== '') {
+    $where[] = 'a.appointment_date >= ?';
+    $params[] = $dateFrom;
+    $types .= 's';
+}
+if ($dateTo !== '') {
+    $where[] = 'a.appointment_date <= ?';
+    $params[] = $dateTo;
+    $types .= 's';
+}
+if ($statusFilter !== '') {
+    $where[] = 'LOWER(a.status) = ?';
+    $params[] = $statusFilter;
+    $types .= 's';
+}
+$sql = "SELECT a.id, a.appointment_date, a.appointment_time, a.status, a.doctor_id,
+    {$patientNameSql} AS patient_name, {$doctorNameSql} AS doctor_name,
+    p.first_name, p.middle_name, p.last_name, p.suffix, p.profile_photo, p.profile_updated_at,
+    p.date_of_birth, p.age, p.pregnancy_status, p.pwd_type
+    FROM appointments a
+    INNER JOIN users p ON p.id = a.patient_id
+    INNER JOIN users d ON d.id = a.doctor_id
+    WHERE " . implode(' AND ', $where) . "
+    ORDER BY a.appointment_date DESC, a.appointment_time DESC, a.id DESC";
+$stmt = $conn->prepare($sql);
+if (!$stmt) {
+    throw new RuntimeException('Doctors report could not be prepared.');
+}
+if ($params) {
+    $bindValues = [$types];
+    foreach ($params as $paramIndex => &$paramValue) {
+        $bindValues[] = &$paramValue;
+    }
+    call_user_func_array([$stmt, 'bind_param'], $bindValues);
+    unset($paramValue);
+}
+$stmt->execute();
+$reportRows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$stmt->close();
+
+$selectedDoctorName = 'All Doctors';
+foreach ($doctors as $doctor) {
+    if ((int) $doctor['id'] === $doctorFilter) {
+        $selectedDoctorName = (string) $doctor['doctor_name'];
+        break;
+    }
+}
+$summary = [
+    'doctor' => $selectedDoctorName,
+    'period' => doctors_report_summary_period($dateRange, $dateFrom, $dateTo),
+    'status' => $statusFilter !== '' ? doctors_report_status_label($statusFilter) : 'All Statuses',
+    'total' => (string) count($reportRows),
+    'generated' => date('F j, Y g:i A'),
+];
+
+if (strtolower((string) ($_GET['download'] ?? '')) === 'pdf') {
+    doctors_report_pdf_output($reportRows, $summary, $clinicInfo);
+}
+
+$page = max(1, (int) ($_GET['page'] ?? 1));
+$pageSize = 5;
+$totalRows = count($reportRows);
+$totalPages = max(1, (int) ceil($totalRows / $pageSize));
+$page = min($page, $totalPages);
+$visibleRows = array_slice($reportRows, ($page - 1) * $pageSize, $pageSize);
+$showReport = (string) ($_GET['generate_report'] ?? '') === '1';
+$reportLogoPath = clinic_info_logo_web_path($clinicInfo);
+
+function doctors_report_query(array $extra = []): string {
+    $query = [
+        'doctor_id' => (string) ($_GET['doctor_id'] ?? ''),
+        'date_range' => (string) ($_GET['date_range'] ?? 'all'),
+        'date_from' => (string) ($_GET['date_from'] ?? ''),
+        'date_to' => (string) ($_GET['date_to'] ?? ''),
+        'status' => (string) ($_GET['status'] ?? ''),
+    ];
+    foreach ($extra as $key => $value) {
+        $query[$key] = $value;
+    }
+    return 'doctors_report?' . http_build_query(array_filter($query, static fn ($value): bool => $value !== '' && $value !== null));
+}
+
+$additionalStyles = patientAvatarStyles() . '
+    .doctors-report-page{max-width:1770px;margin:0 auto;padding:28px 32px 54px;box-sizing:border-box;color:#073b4c}
+    .doctors-report-heading{margin:0 0 18px}.doctors-report-heading h1{margin:0;color:#073b4c;font-size:2rem}.doctors-report-heading p{margin:7px 0 0;color:#607b8d;font-size:1rem}
+    .doctors-report-filter-card,.doctors-report-table-card{background:#fff;border:1px solid #d6e8f4;border-radius:18px;box-shadow:0 10px 28px rgba(16,85,125,.06)}
+    .doctors-report-filter-card{padding:28px 32px;margin-bottom:28px}.doctors-report-filters{display:grid;grid-template-columns:minmax(180px,1fr) minmax(360px,1.7fr) minmax(170px,.9fr) auto auto auto;align-items:end;gap:12px}
+    .doctors-report-field{display:grid;gap:8px;min-width:0}.doctors-report-field label{font-weight:800;color:#173f59;font-size:.98rem}.doctors-report-field select,.doctors-report-field input{width:100%;min-height:48px;padding:0 16px;border:1px solid #cfe1ee;border-radius:10px;background:#fff;color:#17324a;font:inherit;box-sizing:border-box;outline:none}.doctors-report-field select:focus,.doctors-report-field input:focus{border-color:#158dcc;box-shadow:0 0 0 3px rgba(21,141,204,.14)}
+    .doctors-report-date-field{min-width:0}.doctors-report-date-controls{display:grid;grid-template-columns:minmax(150px,1.15fr) minmax(110px,1fr) minmax(110px,1fr);gap:8px;align-items:end}.doctors-report-date-controls .doctors-report-custom-range{display:none;grid-column:auto;grid-template-columns:subgrid;gap:8px;margin:0}.doctors-report-date-controls .doctors-report-custom-range.is-visible{display:contents}.doctors-report-date-controls .doctors-report-custom-range .doctors-report-field{min-width:0}
+    .doctors-report-btn{min-height:48px;padding:0 22px;border:1px solid transparent;border-radius:10px;font:inherit;font-weight:800;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}.doctors-report-btn-primary{color:#fff;background:linear-gradient(135deg,#42c3dd,#007cbb);box-shadow:0 8px 16px rgba(0,124,187,.15)}.doctors-report-btn-secondary{color:#0066ad;background:#fff;border-color:#cfe1ee}.doctors-report-btn-primary:hover,.doctors-report-btn-secondary:hover{transform:translateY(-1px);filter:brightness(1.02)}
+    .doctors-report-table-card{padding:30px 36px 20px}.doctors-report-count{font-size:1.1rem;font-weight:800;margin-bottom:28px;color:#0a2b48}.doctors-report-table-wrap{overflow-x:auto}.doctors-report-table{width:100%;min-width:980px;border-collapse:collapse}.doctors-report-table th{text-align:left;padding:0 14px 18px;border-bottom:1px solid #dce8f0;color:#6b8799;font-size:.83rem;letter-spacing:.08em;text-transform:uppercase}.doctors-report-table td{padding:16px 14px;border-bottom:1px solid #e0ebf2;color:#365f78;vertical-align:middle}.doctors-report-table tbody tr:hover{background:#f7fbfe}.doctors-report-patient{display:flex;align-items:center;gap:10px;min-width:170px}.doctors-report-patient strong{color:#0668bf;font-size:1rem}.doctors-report-doctor{min-width:145px}.doctors-report-schedule strong{display:block;color:#0c304b;font-size:.98rem}.doctors-report-schedule span{display:block;margin-top:4px;color:#607b8d}.doctors-report-priority{white-space:nowrap}.doctors-report-service{min-width:160px}.doctors-report-status{text-align:left}.doctors-report-status-badge{display:inline-flex;align-items:center;padding:8px 12px;border-radius:999px;font-size:.78rem;font-weight:900;text-transform:uppercase;letter-spacing:.03em}.doctors-report-status-badge.pending{background:#fff0c8;color:#a06400}.doctors-report-status-badge.confirmed{background:#e4f0ff;color:#0065bf}.doctors-report-status-badge.completed{background:#dff6e8;color:#087b3f}.doctors-report-status-badge.cancelled{background:#fde8ed;color:#bd1734}.doctors-report-empty{padding:48px 16px;text-align:center;color:#718999}.doctors-report-pagination{display:flex;justify-content:flex-end;align-items:center;gap:10px;padding-top:20px}.doctors-report-page-btn{min-width:48px;height:48px;padding:0 15px;border:1px solid #cfe1ee;border-radius:10px;background:#fff;color:#116196;font:inherit;font-weight:800;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.doctors-report-page-btn.active{background:#0876cf;color:#fff;border-color:#0876cf;box-shadow:0 10px 20px rgba(8,118,207,.2)}.doctors-report-page-btn.disabled{color:#a8bdca;pointer-events:none;background:#f8fbfd}.doctors-report-modal{position:fixed;inset:0;z-index:5000;background:rgba(5,32,52,.62);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box}.doctors-report-modal-card{width:min(1180px,100%);max-height:min(92vh,1000px);overflow:auto;background:#fff;border-radius:16px;box-shadow:0 24px 80px rgba(0,0,0,.25);padding:22px}.doctors-report-modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-bottom:18px}.doctors-report-preview{color:#073b4c}.doctors-report-preview-header{display:flex;align-items:center;gap:16px;border-bottom:1px solid #d9e6ef;padding:8px 4px 18px}.doctors-report-preview-logo{width:62px;height:62px;object-fit:contain}.doctors-report-preview-header p{margin:0}.doctors-report-preview-clinic{font-weight:900;font-size:1.15rem}.doctors-report-preview-location{color:#6d8797;font-size:.9rem;margin-top:3px!important}.doctors-report-preview-title{margin:8px 0 0;font-size:1.55rem}.doctors-report-preview-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:18px 0}.doctors-report-preview-summary div{background:#f2f8fc;border:1px solid #deebf2;border-radius:10px;padding:10px 12px}.doctors-report-preview-summary span{display:block;color:#6c8797;font-size:.78rem}.doctors-report-preview-summary strong{display:block;margin-top:4px;font-size:.9rem}.doctors-report-preview .doctors-report-table{min-width:760px}.doctors-report-preview .doctors-report-table th,.doctors-report-preview .doctors-report-table td{padding:10px 8px;font-size:.86rem}
+    @media (max-width:1200px){.doctors-report-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.doctors-report-date-controls{grid-template-columns:1fr}.doctors-report-date-controls .doctors-report-custom-range.is-visible{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.doctors-report-btn{width:100%}}
+    @media (max-width:700px){.doctors-report-page{padding:18px 12px 36px}.doctors-report-filter-card,.doctors-report-table-card{padding:20px 16px;border-radius:14px}.doctors-report-heading h1{font-size:1.55rem}.doctors-report-heading p{font-size:.9rem}.doctors-report-filters{grid-template-columns:1fr;gap:14px}.doctors-report-custom-range{grid-template-columns:1fr}.doctors-report-pagination{justify-content:center;flex-wrap:wrap}.doctors-report-preview-summary{grid-template-columns:1fr 1fr}.doctors-report-modal{padding:10px}.doctors-report-modal-card{padding:14px}.doctors-report-modal-actions{justify-content:stretch;flex-wrap:wrap}.doctors-report-modal-actions .doctors-report-btn{flex:1 1 150px}.doctors-report-preview-header{align-items:flex-start}.doctors-report-preview-title{font-size:1.2rem}}
+    @media print{body{background:#fff!important}.doctors-report-modal{position:static;padding:0;background:#fff}.doctors-report-modal-card{max-height:none;overflow:visible;box-shadow:none;padding:0;width:100%}.doctors-report-modal-actions,.doctors-report-page>*:not(.doctors-report-modal){display:none!important}.doctors-report-preview-summary{grid-template-columns:repeat(4,1fr)}.doctors-report-preview .doctors-report-table{min-width:0;width:100%;font-size:9pt}.doctors-report-preview .doctors-report-table th,.doctors-report-preview .doctors-report-table td{padding:7px 5px}.doctors-report-preview .doctors-report-table thead{display:table-header-group}.doctors-report-preview .doctors-report-table tr{break-inside:avoid}.doctors-report-preview{color:#000}}
+';
+
+include __DIR__ . '/includes/header.php';
+?>
+<main class="doctors-report-page">
+    <section class="doctors-report-heading">
+        <h1>Doctors Report</h1>
+        <p>Review doctor consultation appointments using the selected filters.</p>
+    </section>
+
+    <section class="doctors-report-filter-card" aria-label="Doctors report filters">
+        <form class="doctors-report-filters" method="get" action="doctors_report">
+            <div class="doctors-report-field">
+                <label for="doctorsReportDoctor">Select Doctor</label>
+                <select id="doctorsReportDoctor" name="doctor_id">
+                    <option value="">All Doctors</option>
+                    <?php foreach ($doctors as $doctor): ?>
+                        <option value="<?php echo (int) $doctor['id']; ?>"<?php echo $doctorFilter === (int) $doctor['id'] ? ' selected' : ''; ?>><?php echo htmlspecialchars((string) $doctor['doctor_name']); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+                <div class="doctors-report-field doctors-report-date-field">
+                <label for="doctorsReportDateRange">Date Filter</label>
+                    <div class="doctors-report-date-controls">
+                        <select id="doctorsReportDateRange" name="date_range">
+                            <option value="all"<?php echo $dateRange === 'all' ? ' selected' : ''; ?>>All Dates</option>
+                            <option value="today"<?php echo $dateRange === 'today' ? ' selected' : ''; ?>>Today</option>
+                            <option value="yesterday"<?php echo $dateRange === 'yesterday' ? ' selected' : ''; ?>>Yesterday</option>
+                            <option value="this_week"<?php echo $dateRange === 'this_week' ? ' selected' : ''; ?>>This Week</option>
+                            <option value="this_month"<?php echo $dateRange === 'this_month' ? ' selected' : ''; ?>>This Month</option>
+                            <option value="this_quarter"<?php echo $dateRange === 'this_quarter' ? ' selected' : ''; ?>>This Quarter</option>
+                            <option value="this_year"<?php echo $dateRange === 'this_year' ? ' selected' : ''; ?>>This Year</option>
+                            <option value="custom"<?php echo $dateRange === 'custom' ? ' selected' : ''; ?>>Custom Date Range</option>
+                        </select>
+                        <div class="doctors-report-custom-range<?php echo $dateRange === 'custom' ? ' is-visible' : ''; ?>" id="doctorsReportCustomRange">
+                            <div class="doctors-report-field"><label for="doctorsReportDateFrom">Start Date</label><input type="date" id="doctorsReportDateFrom" name="date_from" value="<?php echo htmlspecialchars($requestedFrom); ?>"></div>
+                            <div class="doctors-report-field"><label for="doctorsReportDateTo">End Date</label><input type="date" id="doctorsReportDateTo" name="date_to" value="<?php echo htmlspecialchars($requestedTo); ?>"></div>
+                        </div>
+                    </div>
+            </div>
+            <div class="doctors-report-field">
+                <label for="doctorsReportStatus">Status</label>
+                <select id="doctorsReportStatus" name="status">
+                    <option value="">All Statuses</option>
+                    <?php foreach ($allowedStatuses as $status): ?>
+                        <option value="<?php echo htmlspecialchars($status); ?>"<?php echo $statusFilter === $status ? ' selected' : ''; ?>><?php echo htmlspecialchars(doctors_report_status_label($status)); ?></option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <button type="submit" class="doctors-report-btn doctors-report-btn-primary">Apply Filter</button>
+            <a href="doctors_report" class="doctors-report-btn doctors-report-btn-secondary">Reset</a>
+            <button type="submit" name="generate_report" value="1" class="doctors-report-btn doctors-report-btn-primary">Generate Report</button>
+        </form>
+    </section>
+
+    <section class="doctors-report-table-card" aria-label="Doctor consultation appointments">
+        <div class="doctors-report-count">Showing <?php echo $totalRows ? (($page - 1) * $pageSize + 1) : 0; ?> to <?php echo min($page * $pageSize, $totalRows); ?> of <?php echo $totalRows; ?> appointments.</div>
+        <?php if (!$visibleRows): ?>
+            <div class="doctors-report-empty"><strong>No appointments found</strong><br>There are no doctor consultation appointments matching the selected filters.</div>
+        <?php else: ?>
+            <div class="doctors-report-table-wrap">
+                <table class="doctors-report-table">
+                    <thead><tr><th>Patient</th><th>Doctor</th><th>Schedule</th><th>Priority Type</th><th>Service</th><th>Status</th></tr></thead>
+                    <tbody>
+                    <?php foreach ($visibleRows as $row): ?>
+                        <tr>
+                            <td><div class="doctors-report-patient"><?php echo renderPatientAvatar($row, ['size' => 'sm']); ?><strong><?php echo htmlspecialchars((string) $row['patient_name']); ?></strong></div></td>
+                            <td class="doctors-report-doctor"><?php echo htmlspecialchars((string) $row['doctor_name']); ?></td>
+                            <td class="doctors-report-schedule"><strong><?php echo htmlspecialchars(doctors_report_display_date((string) $row['appointment_date'])); ?></strong><span><?php echo htmlspecialchars(doctors_report_display_time((string) $row['appointment_time'])); ?></span></td>
+                            <td class="doctors-report-priority"><?php echo htmlspecialchars(doctors_report_priority($row)); ?></td>
+                            <td class="doctors-report-service">Doctor consultation</td>
+                            <td class="doctors-report-status"><span class="doctors-report-status-badge <?php echo htmlspecialchars(strtolower((string) $row['status'])); ?>"><?php echo htmlspecialchars(doctors_report_status_label((string) $row['status'])); ?></span></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+        <?php if ($totalRows > 0): ?>
+            <nav class="doctors-report-pagination" aria-label="Doctors report pages">
+                <a class="doctors-report-page-btn<?php echo $page <= 1 ? ' disabled' : ''; ?>" href="<?php echo htmlspecialchars(doctors_report_query(['page' => max(1, $page - 1)])); ?>" aria-label="Previous page">&lsaquo;</a>
+                <?php $firstPage = max(1, min($page - 1, $totalPages - 2)); $lastPage = min($totalPages, $firstPage + 2); for ($pageNumber = $firstPage; $pageNumber <= $lastPage; $pageNumber++): ?>
+                    <a class="doctors-report-page-btn<?php echo $pageNumber === $page ? ' active' : ''; ?>" href="<?php echo htmlspecialchars(doctors_report_query(['page' => $pageNumber])); ?>"><?php echo $pageNumber; ?></a>
+                <?php endfor; ?>
+                <a class="doctors-report-page-btn<?php echo $page >= $totalPages ? ' disabled' : ''; ?>" href="<?php echo htmlspecialchars(doctors_report_query(['page' => min($totalPages, $page + 1)])); ?>" aria-label="Next page">&rsaquo;</a>
+            </nav>
+        <?php endif; ?>
+    </section>
+
+    <?php if ($showReport): ?>
+        <div class="doctors-report-modal" role="dialog" aria-modal="true" aria-labelledby="doctorsReportPreviewTitle">
+            <div class="doctors-report-modal-card">
+                <div class="doctors-report-modal-actions">
+                    <a class="doctors-report-btn doctors-report-btn-primary" href="<?php echo htmlspecialchars(doctors_report_query(['download' => 'pdf'])); ?>">Download PDF</a>
+                    <button type="button" class="doctors-report-btn doctors-report-btn-primary" id="printDoctorsReport">Print Report</button>
+                    <a class="doctors-report-btn doctors-report-btn-secondary" href="<?php echo htmlspecialchars(doctors_report_query()); ?>">Close</a>
+                </div>
+                <div class="doctors-report-preview" id="doctorsReportPreview">
+                    <header class="doctors-report-preview-header">
+                        <img class="doctors-report-preview-logo" src="<?php echo htmlspecialchars($reportLogoPath); ?>" alt="Globalife clinic logo">
+                        <div><p class="doctors-report-preview-clinic"><?php echo htmlspecialchars((string) $clinicInfo['clinic_name']); ?></p><p class="doctors-report-preview-location"><?php echo htmlspecialchars((string) $clinicInfo['clinic_location']); ?></p><h2 class="doctors-report-preview-title" id="doctorsReportPreviewTitle">Doctors Report</h2></div>
+                    </header>
+                    <div class="doctors-report-preview-summary">
+                        <div><span>Doctor</span><strong><?php echo htmlspecialchars($summary['doctor']); ?></strong></div>
+                        <div><span>Date range</span><strong><?php echo htmlspecialchars($summary['period']); ?></strong></div>
+                        <div><span>Status</span><strong><?php echo htmlspecialchars($summary['status']); ?></strong></div>
+                        <div><span>Total appointments</span><strong><?php echo htmlspecialchars($summary['total']); ?></strong></div>
+                    </div>
+                    <div class="doctors-report-table-wrap">
+                        <table class="doctors-report-table"><thead><tr><th>Patient</th><th>Doctor</th><th>Schedule</th><th>Priority Type</th><th>Service</th><th>Status</th></tr></thead><tbody>
+                        <?php if (!$reportRows): ?><tr><td colspan="6" class="doctors-report-empty">No appointments found for the selected filters.</td></tr><?php else: foreach ($reportRows as $row): ?><tr><td><?php echo htmlspecialchars((string) $row['patient_name']); ?></td><td><?php echo htmlspecialchars((string) $row['doctor_name']); ?></td><td><?php echo htmlspecialchars(doctors_report_display_date((string) $row['appointment_date']) . ' ' . doctors_report_display_time((string) $row['appointment_time'])); ?></td><td><?php echo htmlspecialchars(doctors_report_priority($row)); ?></td><td>Doctor consultation</td><td><?php echo htmlspecialchars(doctors_report_status_label((string) $row['status'])); ?></td></tr><?php endforeach; endif; ?>
+                        </tbody></table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    <?php endif; ?>
+</main>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var dateSelect = document.getElementById('doctorsReportDateRange');
+    var customRange = document.getElementById('doctorsReportCustomRange');
+    if (dateSelect && customRange) {
+        dateSelect.addEventListener('change', function () {
+            customRange.classList.toggle('is-visible', dateSelect.value === 'custom');
+        });
+    }
+    var printButton = document.getElementById('printDoctorsReport');
+    var preview = document.getElementById('doctorsReportPreview');
+    if (printButton && preview) {
+        printButton.addEventListener('click', function () {
+            var printWindow = window.open('', '_blank', 'width=1200,height=900');
+            if (!printWindow) return;
+            printWindow.document.write('<!doctype html><html><head><title>Doctors Report</title><style>@page{size:A4;margin:14mm}body{font-family:Arial,sans-serif;color:#073b4c;margin:0}.doctors-report-preview-header{display:flex;gap:14px;align-items:center;border-bottom:1px solid #d9e6ef;padding-bottom:14px}.doctors-report-preview-logo{width:58px;height:58px;object-fit:contain}.doctors-report-preview-header p{margin:0}.doctors-report-preview-clinic{font-weight:bold;font-size:16px}.doctors-report-preview-location{font-size:10px;color:#607b8d;margin-top:3px!important}.doctors-report-preview-title{font-size:20px;margin:8px 0 0}.doctors-report-preview-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:15px 0}.doctors-report-preview-summary div{border:1px solid #dce8f0;padding:8px}.doctors-report-preview-summary span{display:block;color:#607b8d;font-size:9px}.doctors-report-preview-summary strong{display:block;font-size:10px;margin-top:4px}.doctors-report-table{width:100%;border-collapse:collapse;font-size:9px}.doctors-report-table th{text-align:left;text-transform:uppercase;font-size:8px;letter-spacing:.05em;color:#557487;border-bottom:1px solid #b8cfdd;padding:8px 5px}.doctors-report-table td{border-bottom:1px solid #e2edf2;padding:8px 5px;vertical-align:top}.doctors-report-table thead{display:table-header-group}.doctors-report-table tr{break-inside:avoid}</style></head><body>' + preview.innerHTML + '</body></html>');
+            printWindow.document.close();
+            printWindow.focus();
+            printWindow.print();
+        });
+    }
+});
+</script>
+<?php include __DIR__ . '/includes/footer.php'; ?>

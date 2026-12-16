@@ -2912,10 +2912,23 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
                                 </div>
                             </div>
                         </div>
-                        <a href="admin_doctors" class="has-svg-icon admin-doctor-nav-link <?php echo in_array(basename($_SERVER['PHP_SELF']), ['admin_doctors.php', 'receptionist_doctors.php', 'doctor_schedules.php'], true) ? 'active' : ''; ?>">
-                            <span class="nav-ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v6"/><path d="M9 6h6"/><path d="M6 21v-3a6 6 0 0 1 12 0v3"/><path d="M8 13a4 4 0 1 1 8 0"/></svg></span>
-                            <span class="nav-label">Manage Doctors</span>
-                        </a>
+                        <?php
+                        $adminDoctorPages = ['admin_doctors.php', 'receptionist_doctors.php', 'doctor_schedules.php', 'doctors_report.php'];
+                        $isAdminDoctorsOpen = in_array(basename($_SERVER['PHP_SELF']), $adminDoctorPages, true);
+                        ?>
+                        <div class="nav-settings-group nav-doctors-group <?php echo $isAdminDoctorsOpen ? 'is-open' : ''; ?>">
+                            <button type="button" class="has-svg-icon nav-submenu-toggle <?php echo $isAdminDoctorsOpen ? 'active' : ''; ?>" data-nav-submenu-toggle aria-expanded="<?php echo $isAdminDoctorsOpen ? 'true' : 'false'; ?>" aria-controls="adminDoctorsSubmenu">
+                                <span class="nav-ui-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v6"/><path d="M9 6h6"/><path d="M6 21v-3a6 6 0 0 1 12 0v3"/><path d="M8 13a4 4 0 1 1 8 0"/></svg></span>
+                                <span class="nav-label">Manage Doctors</span>
+                                <svg class="nav-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                            </button>
+                            <div class="nav-submenu <?php echo $isAdminDoctorsOpen ? 'is-open' : ''; ?>" id="adminDoctorsSubmenu">
+                                <div class="nav-submenu-inner">
+                                    <a href="admin_doctors" class="nav-subitem <?php echo in_array(basename($_SERVER['PHP_SELF']), ['admin_doctors.php', 'receptionist_doctors.php', 'doctor_schedules.php'], true) ? 'active' : ''; ?>">Doctors List</a>
+                                    <a href="doctors_report" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'doctors_report.php' ? 'active' : ''; ?>">Doctors Report</a>
+                                </div>
+                            </div>
+                        </div>
                         <?php
                         $adminSettingsPages = ['clinic_information.php', 'email_sms.php', 'slot_management.php'];
                         $isAdminSettingsOpen = in_array(basename($_SERVER['PHP_SELF']), $adminSettingsPages, true);
@@ -2935,7 +2948,6 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
                             </div>
                         </div>
                         <?php
-                        $adminDoctorPages = ['admin_doctors.php', 'receptionist_doctors.php', 'doctor_schedules.php'];
                         $isAdminMobileMoreActive = $isAdminLabOpen
                             || in_array(basename($_SERVER['PHP_SELF']), $adminDoctorPages, true)
                             || $isAdminSettingsOpen;
@@ -2947,7 +2959,8 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
                             </button>
                             <div class="nav-submenu" id="adminMobileMoreSubmenu">
                                 <div class="nav-submenu-inner">
-                                    <a href="admin_doctors" class="nav-subitem">Manage Doctors</a>
+                                    <a href="admin_doctors" class="nav-subitem <?php echo in_array(basename($_SERVER['PHP_SELF']), ['admin_doctors.php', 'receptionist_doctors.php', 'doctor_schedules.php'], true) ? 'active' : ''; ?>">Doctors List</a>
+                                    <a href="doctors_report" class="nav-subitem <?php echo basename($_SERVER['PHP_SELF']) === 'doctors_report.php' ? 'active' : ''; ?>">Doctors Report</a>
                                     <a href="clinic_information" class="nav-subitem">Clinic Information</a>
                                     <a href="email_sms" class="nav-subitem">Email/SMS Settings</a>
                                     <a href="slot_management" class="nav-subitem">Slot Management</a>
@@ -3075,8 +3088,10 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
             $patientTopbarSettingsHref = 'clinic_information';
         } elseif ($currentPage === 'admin_lab_services.php' || $currentPage === 'receptionist_lab_services.php') {
             $patientTopbarTitle = 'Laboratory Services';
-        } elseif ($currentPage === 'admin_doctors.php' || $currentPage === 'receptionist_doctors.php') {
+        } elseif ($currentPage === 'admin_doctors.php' || $currentPage === 'receptionist_doctors.php' || $currentPage === 'doctor_schedules.php') {
             $patientTopbarTitle = 'Manage Doctors';
+        } elseif ($currentPage === 'doctors_report.php') {
+            $patientTopbarTitle = 'Doctors Report';
         } elseif ($currentPage === 'doctor.php') {
             $patientTopbarTitle = 'Clinical Dashboard';
         } elseif ($currentPage === 'patient_calendar.php' || $currentPage === 'admin_calendar.php' || $currentPage === 'calendar.php') {
@@ -3096,6 +3111,7 @@ if (isLoggedIn() && (string) ($currentUser['role'] ?? '') === 'doctor' && functi
             'clinic_information.php' => ['parent' => 'Settings', 'title' => 'Clinic Information'],
             'email_sms.php' => ['parent' => 'Settings', 'title' => 'Email/SMS Settings'],
             'slot_management.php' => ['parent' => 'Settings', 'title' => 'Slot Management'],
+            'doctors_report.php' => ['parent' => 'Manage Doctors', 'title' => 'Doctors Report'],
         ];
         if (($currentUser['role'] ?? '') === 'admin' && isset($topbarParentPages[$currentPage])) {
             $topbarParentTitle = $topbarParentPages[$currentPage]['parent'];
