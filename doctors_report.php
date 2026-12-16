@@ -229,6 +229,12 @@ $allowedStatuses = ['pending', 'confirmed', 'completed', 'cancelled'];
 if (!in_array($statusFilter, $allowedStatuses, true)) {
     $statusFilter = '';
 }
+$searchTerm = trim((string) ($_GET['search'] ?? ''));
+if (function_exists('mb_substr')) {
+    $searchTerm = mb_substr($searchTerm, 0, 100, 'UTF-8');
+} else {
+    $searchTerm = substr($searchTerm, 0, 100);
+}
 
 $doctors = [];
 $doctorResult = $conn->query("SELECT id, {$doctorNameSql} AS doctor_name FROM users WHERE role = 'doctor' ORDER BY {$doctorNameSql} ASC");
@@ -263,6 +269,14 @@ if ($statusFilter !== '') {
     $where[] = 'LOWER(a.status) = ?';
     $params[] = $statusFilter;
     $types .= 's';
+}
+if ($searchTerm !== '') {
+    $where[] = "({$patientNameSql} LIKE ? OR {$doctorNameSql} LIKE ? OR 'Doctor consultation' LIKE ?)";
+    $searchNeedle = '%' . $searchTerm . '%';
+    $params[] = $searchNeedle;
+    $params[] = $searchNeedle;
+    $params[] = $searchNeedle;
+    $types .= 'sss';
 }
 $sql = "SELECT a.id, a.appointment_date, a.appointment_time, a.status, a.doctor_id,
     {$patientNameSql} AS patient_name, {$doctorNameSql} AS doctor_name,
@@ -320,6 +334,7 @@ $reportLogoPath = clinic_info_logo_web_path($clinicInfo);
 function doctors_report_query(array $extra = []): string {
     $query = [
         'doctor_id' => (string) ($_GET['doctor_id'] ?? ''),
+        'search' => (string) ($_GET['search'] ?? ''),
         'date_range' => (string) ($_GET['date_range'] ?? 'all'),
         'date_from' => (string) ($_GET['date_from'] ?? ''),
         'date_to' => (string) ($_GET['date_to'] ?? ''),
@@ -335,7 +350,7 @@ $additionalStyles = patientAvatarStyles() . '
     .doctors-report-page{max-width:1770px;margin:0 auto;padding:28px 32px 54px;box-sizing:border-box;color:#073b4c}
     .doctors-report-heading{margin:0 0 18px}.doctors-report-heading h1{margin:0;color:#073b4c;font-size:2rem}.doctors-report-heading p{margin:7px 0 0;color:#607b8d;font-size:1rem}
     .doctors-report-filter-card,.doctors-report-table-card{background:#fff;border:1px solid #d6e8f4;border-radius:18px;box-shadow:0 10px 28px rgba(16,85,125,.06)}
-    .doctors-report-filter-card{padding:28px 32px;margin-bottom:28px}.doctors-report-filters{display:grid;grid-template-columns:minmax(180px,1fr) minmax(360px,1.7fr) minmax(170px,.9fr) auto auto auto;align-items:end;gap:12px}
+    .doctors-report-filter-card{padding:28px 32px;margin-bottom:28px}.doctors-report-filters{display:grid;grid-template-columns:minmax(180px,1fr) minmax(200px,1.1fr) minmax(300px,1.5fr) minmax(170px,.9fr) auto auto auto;align-items:end;gap:12px}
     .doctors-report-field{display:grid;gap:8px;min-width:0}.doctors-report-field label{font-weight:800;color:#173f59;font-size:.98rem}.doctors-report-field select,.doctors-report-field input{width:100%;min-height:48px;padding:0 16px;border:1px solid #cfe1ee;border-radius:10px;background:#fff;color:#17324a;font:inherit;box-sizing:border-box;outline:none}.doctors-report-field select:focus,.doctors-report-field input:focus{border-color:#158dcc;box-shadow:0 0 0 3px rgba(21,141,204,.14)}
     .doctors-report-date-field{min-width:0}.doctors-report-date-controls{display:grid;grid-template-columns:minmax(150px,1.15fr) minmax(110px,1fr) minmax(110px,1fr);gap:8px;align-items:end}.doctors-report-date-controls .doctors-report-custom-range{display:none;grid-column:auto;grid-template-columns:subgrid;gap:8px;margin:0}.doctors-report-date-controls .doctors-report-custom-range.is-visible{display:contents}.doctors-report-date-controls .doctors-report-custom-range .doctors-report-field{min-width:0}
     .doctors-report-btn{min-height:48px;padding:0 22px;border:1px solid transparent;border-radius:10px;font:inherit;font-weight:800;cursor:pointer;white-space:nowrap;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box}.doctors-report-btn-primary{color:#fff;background:linear-gradient(135deg,#42c3dd,#007cbb);box-shadow:0 8px 16px rgba(0,124,187,.15)}.doctors-report-btn-secondary{color:#0066ad;background:#fff;border-color:#cfe1ee}.doctors-report-btn-primary:hover,.doctors-report-btn-secondary:hover{transform:translateY(-1px);filter:brightness(1.02)}
@@ -457,6 +472,10 @@ include __DIR__ . '/includes/header.php';
                         </tbody></table>
                     </div>
                 </div>
+            </div>
+            <div class="doctors-report-field">
+                <label for="doctorsReportSearch">Search</label>
+                <input type="search" id="doctorsReportSearch" name="search" value="<?php echo htmlspecialchars($searchTerm); ?>" placeholder="Patient, doctor, or service">
             </div>
         </div>
     <?php endif; ?>
