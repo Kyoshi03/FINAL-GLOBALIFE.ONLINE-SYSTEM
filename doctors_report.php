@@ -237,7 +237,7 @@ if (function_exists('mb_substr')) {
 }
 
 $doctors = [];
-$doctorResult = $conn->query("SELECT d.id, {$doctorNameSql} AS doctor_name FROM users AS d WHERE d.role = 'doctor' AND COALESCE(d.is_active, 1) = 1 ORDER BY {$doctorNameSql} ASC");
+$doctorResult = $conn->query("SELECT d.id, {$doctorNameSql} AS doctor_name, d.specialty FROM users AS d WHERE d.role = 'doctor' AND COALESCE(d.is_active, 1) = 1 ORDER BY {$doctorNameSql} ASC");
 if ($doctorResult) {
     while ($doctor = $doctorResult->fetch_assoc()) {
         $doctors[] = $doctor;
@@ -375,7 +375,14 @@ include __DIR__ . '/includes/header.php';
                 <select id="doctorsReportDoctor" name="doctor_id">
                     <option value="">All Doctors</option>
                     <?php foreach ($doctors as $doctor): ?>
-                        <option value="<?php echo (int) $doctor['id']; ?>"<?php echo $doctorFilter === (int) $doctor['id'] ? ' selected' : ''; ?>><?php echo htmlspecialchars((string) $doctor['doctor_name']); ?></option>
+                        <?php
+                        $doctorOptionLabel = trim((string) $doctor['doctor_name']);
+                        $doctorSpecialty = trim((string) ($doctor['specialty'] ?? ''));
+                        if ($doctorSpecialty !== '') {
+                            $doctorOptionLabel .= ' - ' . strtoupper($doctorSpecialty);
+                        }
+                        ?>
+                        <option value="<?php echo (int) $doctor['id']; ?>"<?php echo $doctorFilter === (int) $doctor['id'] ? ' selected' : ''; ?>><?php echo htmlspecialchars($doctorOptionLabel); ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
