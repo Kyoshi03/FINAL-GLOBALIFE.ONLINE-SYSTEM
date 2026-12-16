@@ -947,38 +947,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['queue_action'])) {
 
     if ($queueAction === 'call_again') {
         $queueId = (int) ($_POST['queue_id'] ?? 0);
-        $typeStmt = $conn->prepare("SELECT queue_type FROM clinic_queue WHERE id = ? AND queue_date = ? AND status = 'serving' LIMIT 1");
-        $typeStmt->bind_param('is', $queueId, $today);
-        $typeStmt->execute();
-        $servingRow = $typeStmt->get_result()->fetch_assoc();
-        $typeStmt->close();
-        $queueType = (string) ($servingRow['queue_type'] ?? '');
         $conn->begin_transaction();
-        $callAgainStmt = $conn->prepare("UPDATE clinic_queue SET status = 'waiting', still_waiting_at = NOW() WHERE id = ? AND queue_date = ? AND status = 'serving'");
-        $callAgainStmt->bind_param('is', $queueId, $today);
-        $callAgainStmt->execute();
-        $movedToWaiting = $callAgainStmt->affected_rows > 0;
-        $callAgainStmt->close();
+        $servingStmt = $conn->prepare("SELECT queue_number, queue_type
+            FROM clinic_queue
+            WHERE id = ? AND queue_date = ? AND status = 'serving'
+            LIMIT 1 FOR UPDATE");
+        $servingStmt->bind_param('is', $queueId, $today);
+        $servingStmt->execute();
+        $servingRow = $servingStmt->get_result()->fetch_assoc();
+        $servingStmt->close();
 
-        if ($movedToWaiting && $queueType !== '') {
-            $nextResult = queue_call_specific_type($conn, $today, $queueType, false);
-            $nextWasCalled = $nextResult['ok'];
-        } else {
-            $nextWasCalled = false;
+        $recalled = false;
+        if ($servingRow) {
+            $callAgainStmt = $conn->prepare("UPDATE clinic_queue
+                SET time_called = NOW(), still_waiting_at = NULL
+                WHERE id = ? AND queue_date = ? AND status = 'serving'");
+            $callAgainStmt->bind_param('is', $queueId, $today);
+            $recalled = $callAgainStmt->execute();
+            $callAgainStmt->close();
         }
 
-        if ($movedToWaiting) {
+        if ($recalled) {
             $conn->commit();
-            if ($nextWasCalled) {
-                $_SESSION['queue_voice_number'] = (string) ($nextResult['queue_number'] ?? '');
-                $_SESSION['queue_voice_type'] = (string) ($nextResult['queue_type'] ?? '');
-            }
-            $_SESSION['success'] = $nextWasCalled
-                ? 'Patient moved to still waiting. The next queue patient is now serving.'
-                : 'Patient moved to still waiting. There is no other waiting patient to call next.';
+            $_SESSION['queue_voice_number'] = (string) ($servingRow['queue_number'] ?? '');
+            $_SESSION['queue_voice_type'] = (string) ($servingRow['queue_type'] ?? '');
+            $_SESSION['success'] = 'Patient is now serving again.';
         } else {
             $conn->rollback();
-            $_SESSION['error'] = 'No active queue item was returned to the waiting queue.';
+            $_SESSION['error'] = 'No active queue item could be called again.';
         }
         header('Location: admin_queue');
         exit();
@@ -2063,7 +2059,7 @@ include 'includes/header.php';
                                 <form method="post" action="admin_queue">
                                     <input type="hidden" name="queue_action" value="call_again">
                                     <input type="hidden" name="queue_id" value="<?php echo (int) $nowServing['id']; ?>">
-                                    <button class="btn secondary" type="button" data-open-queue-confirm data-confirm-title="Are you sure?" data-confirm-message="Are you sure you want to call this patient again later?">Call Again Later</button>
+                                    <button class="btn secondary" type="button" data-open-queue-confirm data-confirm-title="Call this patient again?" data-confirm-message="The same patient will be called again and announced as now serving.">Call Again</button>
                                 </form>
                                 <form method="post" action="admin_queue">
                                     <input type="hidden" name="queue_action" value="add_waiting_queue">
