@@ -960,7 +960,8 @@ function patient_dashboard_queue_snapshot(mysqli $conn, int $patientId): array {
         FROM clinic_queue
         WHERE queue_date = CURDATE()
           AND queue_type = 'walk_in'
-          AND status IN ('waiting', 'serving')");
+          AND status = 'waiting'
+          AND time_called IS NULL");
     $walkInActiveCount = 0;
     if ($walkInCountStmt) {
         $walkInCountStmt->execute();
@@ -1011,8 +1012,8 @@ function patient_dashboard_queue_snapshot(mysqli $conn, int $patientId): array {
             }
         }
         if ($walkInActiveCount === 0 && $allActiveQueueWaiting) {
-            $positionLabel = "You're in the waiting queue";
-            $message = "You're in the waiting queue";
+            $positionLabel = 'Waiting queue';
+            $message = 'Waiting queue';
         } elseif ($waitingAhead <= 1) {
             $positionLabel = "You're next!";
             $message = "You're next!";
