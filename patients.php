@@ -4622,6 +4622,7 @@ $additionalStyles = '
         display: grid;
         grid-template-columns: minmax(170px, 1.05fr) minmax(145px, 1fr) minmax(145px, 1fr) minmax(185px, 1.2fr);
         align-items: center;
+        align-self: start;
         min-width: 0;
         padding: 16px 18px;
         border: 1px solid #a8d4ef;
