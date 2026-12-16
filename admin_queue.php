@@ -1490,7 +1490,8 @@ document.addEventListener("DOMContentLoaded", function () {
             var type = priorityOption.value;
             var canSelect = type === "senior" ? isSenior : type === "pregnant" ? isFemale : type === "pwd" ? isPwd : false;
             var isFixed = type === "senior" ? isSenior : type === "pregnant" ? false : type === "pwd" ? isPwd : false;
-            priorityOption.checked = Boolean(isFixed);
+            var isChecked = type === "senior" ? isSenior : type === "pregnant" ? isPregnant : type === "pwd" ? isPwd : false;
+            priorityOption.checked = Boolean(isChecked);
             priorityOption.disabled = !canSelect || Boolean(isFixed);
         });
     }
