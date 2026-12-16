@@ -1447,6 +1447,17 @@ $additionalStyles = patientAvatarStyles() . '
             white-space: normal;
             overflow-wrap: anywhere;
         }
+        .patient-history-page .appointments-table td.services-column {
+            display: grid;
+            grid-template-columns: 34% minmax(0, 1fr);
+            align-items: start;
+            justify-content: initial;
+            text-align: center;
+        }
+        .patient-history-page .appointments-table td.services-column::before {
+            grid-column: 1;
+            grid-row: 1;
+        }
         .patient-history-page .appointments-table td::before {
             flex: 0 0 34%;
             color: #708792;
