@@ -33,6 +33,25 @@ $headerDoctorNameSql = dbUsersNameExpression('u');
 $userNameSql = dbUsersNameExpression();
 $rejectedRescheduleJoin = appointment_reschedule_rejected_join_sql();
 $adminRescheduleJoin = appointment_reschedule_admin_join_sql();
+$adminQueueNumberSql = "COALESCE(
+    (
+        SELECT linked_queue.queue_number
+        FROM clinic_queue linked_queue
+        WHERE linked_queue.appointment_id = a.id
+        ORDER BY linked_queue.id DESC
+        LIMIT 1
+    ),
+    (
+        SELECT legacy_online_queue.queue_number
+        FROM clinic_queue legacy_online_queue
+        WHERE (legacy_online_queue.appointment_id IS NULL OR legacy_online_queue.appointment_id = 0)
+          AND legacy_online_queue.patient_id = a.patient_id
+          AND legacy_online_queue.queue_date = a.appointment_date
+          AND legacy_online_queue.queue_type = 'online'
+        ORDER BY legacy_online_queue.id DESC
+        LIMIT 1
+    )
+)";
 $reportLogoPath = clinic_info_logo_web_path($clinicInfo);
 $reportLogoFilePath = clinic_info_logo_file_path($clinicInfo);
 
@@ -74,7 +93,7 @@ if ($userRole === 'patient') {
                             p.pwd_type,
                             p.pwd_id_path,
                             {$doctorNameSql} as doctor_name,
-                            q.queue_number,
+                            {$adminQueueNumberSql} AS queue_number,
                             rr.id AS reschedule_request_id, rr.original_date AS reschedule_original_date,
                             rr.original_time AS reschedule_original_time,
                             rr.requested_date AS reschedule_requested_date,
@@ -89,7 +108,6 @@ if ($userRole === 'patient') {
                             FROM appointments a 
                             JOIN users p ON a.patient_id = p.id 
                             LEFT JOIN users d ON a.doctor_id = d.id 
-                            LEFT JOIN clinic_queue q ON q.appointment_id = a.id
                             {$pendingRescheduleJoin}
                             {$rejectedRescheduleJoin}
                             {$adminRescheduleJoin}
