@@ -153,19 +153,22 @@ try {
             'booking_type' => (string) $request['booking_type'],
             'queue_status' => (string) ($request['queue_status'] ?? ''),
         ];
-        if (!appointment_reschedule_is_eligible($appointmentForValidation)) {
+        $requestedByRole = (string) ($request['requested_by_role'] ?? 'patient');
+        if (!appointment_reschedule_is_approvable($appointmentForValidation, $userRole, $requestedByRole)) {
             throw new RuntimeException('The original appointment is no longer eligible for rescheduling. The request was not approved.');
         }
         $slotError = appointment_reschedule_slot_message($conn, $appointmentForValidation, (string) $request['requested_date'], (string) $request['requested_time'], true);
         if ($slotError !== null) {
-            throw new RuntimeException('The new schedule is no longer available. ' . $slotError . ' The original Confirmed appointment remains active.');
+            $unchangedStatusLabel = strtolower((string) $request['status']) === 'pending' ? 'Pending' : 'Confirmed';
+            throw new RuntimeException('The new schedule is no longer available. ' . $slotError . ' The original ' . $unchangedStatusLabel . ' appointment remains active.');
         }
 
         $newDate = (string) $request['requested_date'];
         $newTime = appointment_reschedule_normalize_time((string) $request['requested_time']);
-        $updateAppointment = $conn->prepare("UPDATE appointments SET appointment_date = ?, appointment_time = ?, status = 'confirmed', cancellation_reason = NULL, cancellation_details = NULL WHERE id = ? AND status = 'confirmed'");
+        $expectedAppointmentStatus = strtolower((string) $request['status']);
+        $updateAppointment = $conn->prepare("UPDATE appointments SET appointment_date = ?, appointment_time = ?, status = 'confirmed', cancellation_reason = NULL, cancellation_details = NULL WHERE id = ? AND status = ?");
         $appointmentId = (int) $request['appointment_id'];
-        $updateAppointment->bind_param('ssi', $newDate, $newTime, $appointmentId);
+        $updateAppointment->bind_param('ssis', $newDate, $newTime, $appointmentId, $expectedAppointmentStatus);
         if (!$updateAppointment->execute() || $updateAppointment->affected_rows !== 1) {
             $updateAppointment->close();
             throw new RuntimeException('The appointment changed before it could be approved. Refresh and try again.');

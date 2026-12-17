@@ -183,6 +183,19 @@ function appointment_reschedule_is_pending_editable(array $appointment, ?DateTim
     return $appointmentAt instanceof DateTimeImmutable && $appointmentAt > $now;
 }
 
+function appointment_reschedule_is_approvable(array $appointment, string $reviewerRole, string $requestedByRole, ?DateTimeImmutable $now = null): bool {
+    if (appointment_reschedule_is_eligible($appointment, $now)) {
+        return true;
+    }
+
+    // Doctors can submit a new schedule for their own pending consultation.
+    // Approval confirms that pending appointment, so it must use the same
+    // future-schedule checks without requiring the old status to be confirmed.
+    return strtolower(trim($reviewerRole)) === 'doctor'
+        && strtolower(trim($requestedByRole)) === 'doctor'
+        && appointment_reschedule_is_pending_editable($appointment, $now);
+}
+
 function appointment_reschedule_is_patient_editable(array $appointment, ?DateTimeImmutable $now = null): bool {
     return appointment_reschedule_is_eligible($appointment, $now)
         || appointment_reschedule_is_pending_editable($appointment, $now);
