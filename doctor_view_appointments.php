@@ -1097,8 +1097,11 @@ $additionalStyles = patientAvatarStyles() . '
     .modal-close:hover { background: #d8f2fb; }
     .appointment-modal-body { padding: 22px 24px; }
     #rescheduleRejectionForm label { display: block; margin-bottom: 7px; color: #536b78; font-size: .82rem; font-weight: 850; }
-    #rescheduleRejectionReason { width: 100%; min-height: 120px; box-sizing: border-box; padding: 11px 12px; border: 1px solid #cfe1ee; border-radius: 10px; color: #17384a; background: #fff; font: inherit; font-size: .9rem; line-height: 1.45; resize: vertical; }
-    #rescheduleRejectionReason:focus { outline: 2px solid rgba(15,124,194,.22); border-color: #0f7cc2; }
+    #rescheduleRejectionReason, #rescheduleRejectionDetails { width: 100%; box-sizing: border-box; padding: 11px 12px; border: 1px solid #cfe1ee; border-radius: 10px; color: #17384a; background: #fff; font: inherit; font-size: .9rem; line-height: 1.45; }
+    #rescheduleRejectionDetails { min-height: 82px; resize: vertical; }
+    #rescheduleRejectionReason:focus, #rescheduleRejectionDetails:focus { outline: 2px solid rgba(15,124,194,.22); border-color: #0f7cc2; }
+    .reschedule-rejection-details-field { margin-top: 12px; }
+    .reschedule-rejection-details-field[hidden] { display:none; }
     .reschedule-modal-error { display: none; margin: 8px 0 0; color: #b42318; font-size: .78rem; font-weight: 700; }
     .reschedule-modal-error.is-visible { display: block; }
     .detail-summary-strip { display:grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; margin-bottom: 18px; }
@@ -1862,7 +1865,16 @@ include __DIR__ . '/includes/header.php';
                 <input type="hidden" name="action" value="reject">
                 <input type="hidden" name="return_url" id="rescheduleRejectionReturnUrl">
                 <label for="rescheduleRejectionReason">Reason for Rejection</label>
-                <textarea id="rescheduleRejectionReason" name="rejection_reason" maxlength="300" required placeholder="Explain why this reschedule request cannot be approved."></textarea>
+                <select id="rescheduleRejectionReason" name="rejection_reason" required>
+                    <option value="">Select a reason</option>
+                    <?php foreach (appointment_reschedule_reasons('doctor') as $reasonOption): ?>
+                        <option value="<?php echo htmlspecialchars($reasonOption, ENT_QUOTES, 'UTF-8'); ?>"><?php echo htmlspecialchars($reasonOption); ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <div class="reschedule-rejection-details-field" id="rescheduleRejectionDetailsField" hidden>
+                    <label for="rescheduleRejectionDetails">Additional details (Optional)</label>
+                    <textarea id="rescheduleRejectionDetails" name="rejection_details" maxlength="1000" placeholder="Add more details if needed."></textarea>
+                </div>
                 <p class="reschedule-modal-error" id="rescheduleRejectionError">Please enter a reason.</p>
             </div>
             <div class="appointment-modal-actions"><button type="button" class="btn btn-light" data-close-rejection-modal>Back</button><button type="submit" class="btn btn-cancel">Confirm Rejection</button></div>
@@ -1943,6 +1955,8 @@ include __DIR__ . '/includes/header.php';
     var rejectionRequestId = document.getElementById('rescheduleRejectionRequestId');
     var rejectionReturnUrl = document.getElementById('rescheduleRejectionReturnUrl');
     var rejectionReason = document.getElementById('rescheduleRejectionReason');
+    var rejectionDetails = document.getElementById('rescheduleRejectionDetails');
+    var rejectionDetailsField = document.getElementById('rescheduleRejectionDetailsField');
     var rejectionError = document.getElementById('rescheduleRejectionError');
     var confirmText = document.getElementById('statusConfirmText');
     var confirmYes = document.getElementById('statusConfirmYes');
@@ -2005,6 +2019,9 @@ include __DIR__ . '/includes/header.php';
         syncCancelDetailsField();
         if (cancelReasonWrap) cancelReasonWrap.classList.remove('is-open');
         if (cancelReasonError) cancelReasonError.classList.remove('is-open');
+        if (rejectionReason) rejectionReason.value = '';
+        if (rejectionDetails) rejectionDetails.value = '';
+        syncRejectionDetailsField();
     }
     function syncCancelDetailsField() {
         var show = cancelReasonInput && cancelReasonInput.value === 'Other reason';
@@ -2012,6 +2029,12 @@ include __DIR__ . '/includes/header.php';
         if (!show && cancelDetailsInput) cancelDetailsInput.value = '';
     }
     if (cancelReasonInput) cancelReasonInput.addEventListener('change', syncCancelDetailsField);
+    function syncRejectionDetailsField() {
+        var show = rejectionReason && rejectionReason.value === 'Other reason';
+        if (rejectionDetailsField) rejectionDetailsField.hidden = !show;
+        if (!show && rejectionDetails) rejectionDetails.value = '';
+    }
+    if (rejectionReason) rejectionReason.addEventListener('change', syncRejectionDetailsField);
     function text(value) {
         return value === undefined || value === null || value === '' ? 'N/A' : String(value);
     }
@@ -2431,6 +2454,8 @@ include __DIR__ . '/includes/header.php';
             if (rejectionRequestId) rejectionRequestId.value = button.getAttribute('data-request-id') || '';
             if (rejectionReturnUrl) rejectionReturnUrl.value = button.getAttribute('data-return-url') || '';
             if (rejectionReason) rejectionReason.value = '';
+            if (rejectionDetails) rejectionDetails.value = '';
+            syncRejectionDetailsField();
             if (rejectionError) rejectionError.classList.remove('is-visible');
             openModal(rejectionModal);
             if (rejectionReason) window.setTimeout(function() { rejectionReason.focus(); }, 80);
@@ -2444,6 +2469,7 @@ include __DIR__ . '/includes/header.php';
         var value = rejectionReason ? rejectionReason.value.trim() : '';
         if (!value) { event.preventDefault(); if (rejectionError) rejectionError.classList.add('is-visible'); if (rejectionReason) rejectionReason.focus(); return; }
         if (rejectionReason) rejectionReason.value = value;
+        if (value !== 'Other reason' && rejectionDetails) rejectionDetails.value = '';
     });
     document.querySelectorAll('button[data-confirm-message]').forEach(function(button) {
         button.addEventListener('click', function(event) {
