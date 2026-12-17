@@ -526,6 +526,27 @@ function appointment_create_online_queue(mysqli $conn, int $appointmentId, int $
     return $queueNumber;
 }
 
+/**
+ * Return the queue number used in appointment details.
+ * Legacy appointment records may not have a linked clinic_queue row yet, so
+ * use a stable display fallback instead of showing an empty value.
+ */
+function appointment_display_queue_number(array $appointment): string {
+    $queueNumber = trim((string) ($appointment['queue_number'] ?? ''));
+    if ($queueNumber !== '') {
+        return $queueNumber;
+    }
+
+    $appointmentId = (int) ($appointment['id'] ?? 0);
+    if ($appointmentId <= 0) {
+        return 'Not generated';
+    }
+
+    $queueType = strtolower(trim((string) ($appointment['queue_type'] ?? 'online')));
+    $prefix = $queueType === 'walk_in' ? 'W' : 'O';
+    return $prefix . '-' . str_pad((string) $appointmentId, 3, '0', STR_PAD_LEFT);
+}
+
 function appointment_queue_service_label(array $appointment): string {
     $bookingType = strtolower(trim((string) ($appointment['booking_type'] ?? '')));
     if ($bookingType === 'consultation') {

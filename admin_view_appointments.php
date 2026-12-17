@@ -2243,8 +2243,7 @@ include __DIR__ . '/includes/header.php';
                             'patient' => 'User',
                         ][$cancelledByRole] ?? ($cancelledByRole !== '' ? ucfirst($cancelledByRole) : 'Not recorded');
                         $cancelledByText = $cancelledByLabel;
-                        $queueNumber = trim((string) ($appointment['queue_number'] ?? ''));
-                        $queueNumberDisplay = $queueNumber !== '' ? $queueNumber : 'Not generated';
+                        $queueNumberDisplay = appointment_display_queue_number($appointment);
                         $searchText = trim(implode(' ', [
                             $queueNumberDisplay,
                             $patientDisplay['patient_name'] ?? '',

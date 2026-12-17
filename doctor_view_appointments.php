@@ -1613,8 +1613,7 @@ include __DIR__ . '/includes/header.php';
                         $rejectedRescheduleNoteDetails = trim((string) ($appointment['rejected_reschedule_reason_details'] ?? ''));
                         $cancellationReason = trim((string) ($appointment['cancellation_reason'] ?? ''));
                         $cancellationDetails = trim((string) ($appointment['cancellation_details'] ?? ''));
-                        $queueNumber = trim((string) ($appointment['queue_number'] ?? ''));
-                        $queueNumberDisplay = $queueNumber !== '' ? $queueNumber : 'Not generated';
+                        $queueNumberDisplay = appointment_display_queue_number($appointment);
                         $searchText = trim(implode(' ', [
                             $queueNumberDisplay,
                             $patientDisplay['patient_name'] ?? '',
