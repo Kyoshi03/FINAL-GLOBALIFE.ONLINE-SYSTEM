@@ -1214,6 +1214,17 @@ $additionalStyles = patientAvatarStyles() . '
         background:#fff;
         box-shadow:0 12px 28px rgba(7,59,76,.18);
     }
+    .request-actions-menu.is-portal {
+        position:fixed;
+        top:0;
+        right:auto;
+        left:0;
+        z-index:5000;
+    }
+    .request-actions-menu.is-portal.is-visible {
+        display:grid;
+        gap:3px;
+    }
     .request-actions.is-open .request-actions-menu {
         display:grid;
         gap:3px;
@@ -3028,32 +3039,87 @@ include __DIR__ . '/includes/header.php';
         });
     }
     var actionMenus = Array.prototype.slice.call(document.querySelectorAll('[data-action-menu]'));
-    function closeActionMenus(except) {
-        actionMenus.forEach(function(menu) {
-            if (menu !== except) {
-                menu.classList.remove('is-open');
-                var trigger = menu.querySelector('[data-action-menu-trigger]');
-                if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    var actionMenuStates = actionMenus.map(function(menu) {
+        var dropdown = menu.querySelector('.request-actions-menu');
+        return {
+            menu: menu,
+            trigger: menu.querySelector('[data-action-menu-trigger]'),
+            dropdown: dropdown,
+            home: dropdown ? dropdown.parentNode : null,
+            nextSibling: dropdown ? dropdown.nextSibling : null
+        };
+    });
+    function restoreActionMenu(state) {
+        if (!state || !state.dropdown) return;
+        var dropdown = state.dropdown;
+        dropdown.classList.remove('is-portal', 'is-visible');
+        dropdown.style.left = '';
+        dropdown.style.top = '';
+        if (state.home && dropdown.parentNode !== state.home) {
+            if (state.nextSibling && state.nextSibling.parentNode === state.home) {
+                state.home.insertBefore(dropdown, state.nextSibling);
+            } else {
+                state.home.appendChild(dropdown);
             }
+        }
+    }
+    function closeActionMenuState(state) {
+        if (!state) return;
+        state.menu.classList.remove('is-open');
+        if (state.trigger) state.trigger.setAttribute('aria-expanded', 'false');
+        restoreActionMenu(state);
+    }
+    function closeActionMenus(except) {
+        actionMenuStates.forEach(function(state) {
+            if (state.menu !== except) closeActionMenuState(state);
         });
     }
-    actionMenus.forEach(function(menu) {
-        var trigger = menu.querySelector('[data-action-menu-trigger]');
-        if (!trigger) return;
-        trigger.addEventListener('click', function(event) {
+    function positionActionMenu(state) {
+        if (!state || !state.trigger || !state.dropdown) return;
+        var triggerRect = state.trigger.getBoundingClientRect();
+        var dropdown = state.dropdown;
+        var padding = 12;
+        var width = dropdown.offsetWidth || 156;
+        var height = dropdown.offsetHeight || 0;
+        var maxLeft = Math.max(padding, window.innerWidth - width - padding);
+        var left = Math.min(Math.max(padding, triggerRect.right - width), maxLeft);
+        var top = triggerRect.bottom + 6;
+        if (top + height > window.innerHeight - padding && triggerRect.top - height - 6 >= padding) {
+            top = triggerRect.top - height - 6;
+        }
+        dropdown.style.left = Math.round(left) + 'px';
+        dropdown.style.top = Math.round(top) + 'px';
+    }
+    function repositionOpenActionMenus() {
+        actionMenuStates.forEach(function(state) {
+            if (state.menu.classList.contains('is-open')) positionActionMenu(state);
+        });
+    }
+    actionMenuStates.forEach(function(state) {
+        if (!state.trigger || !state.dropdown) return;
+        state.trigger.addEventListener('click', function(event) {
             event.preventDefault();
             event.stopPropagation();
-            var shouldOpen = !menu.classList.contains('is-open');
-            closeActionMenus(menu);
-            menu.classList.toggle('is-open', shouldOpen);
-            trigger.setAttribute('aria-expanded', shouldOpen ? 'true' : 'false');
+            var shouldOpen = !state.menu.classList.contains('is-open');
+            closeActionMenus(state.menu);
+            if (!shouldOpen) {
+                closeActionMenuState(state);
+                return;
+            }
+            state.menu.classList.add('is-open');
+            state.trigger.setAttribute('aria-expanded', 'true');
+            state.dropdown.classList.add('is-portal', 'is-visible');
+            document.body.appendChild(state.dropdown);
+            positionActionMenu(state);
         });
-        menu.querySelectorAll('[role="menuitem"]').forEach(function(item) {
+        state.dropdown.querySelectorAll('[role="menuitem"]').forEach(function(item) {
             item.addEventListener('click', function() {
                 closeActionMenus();
             });
         });
     });
+    window.addEventListener('resize', repositionOpenActionMenus);
+    document.addEventListener('scroll', repositionOpenActionMenus, true);
     document.addEventListener('click', function(event) {
         if (!event.target.closest('[data-action-menu]')) closeActionMenus();
     });
