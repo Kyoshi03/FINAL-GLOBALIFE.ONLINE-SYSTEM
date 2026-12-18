@@ -981,16 +981,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['queue_action'])) {
             }
         }
 
+        $nextResult = ['ok' => false, 'queue_number' => '', 'queue_type' => ''];
+        if ($completionError === '') {
+            $nextResult = queue_priority_call_next($conn, $today, true);
+        }
+
         if ($completionError !== '') {
             $conn->rollback();
             $_SESSION['error'] = $completionError;
         } else {
             $conn->commit();
-            $_SESSION['success'] = (string) ($queueRow['queue_type'] ?? '') === 'online'
+            if (($nextResult['ok'] ?? false) === true) {
+                $_SESSION['queue_voice_number'] = (string) ($nextResult['queue_number'] ?? '');
+                $_SESSION['queue_voice_type'] = (string) ($nextResult['queue_type'] ?? '');
+            }
+            $completedMessage = (string) ($queueRow['queue_type'] ?? '') === 'online'
                 ? ($appointmentWasUpdated
                     ? 'Queue completed and online appointment marked as completed.'
                     : 'Queue completed. The online appointment was already completed.')
                 : 'Queue completed.';
+            $_SESSION['success'] = ($nextResult['ok'] ?? false) === true
+                ? $completedMessage . ' Next patient is now serving.'
+                : $completedMessage;
         }
         header('Location: admin_queue');
         exit();
