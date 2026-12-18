@@ -32,6 +32,23 @@ $disableReasonOptions = [
     'Administrative review',
     'Other reason',
 ];
+$patientCaviteLocationSource = require __DIR__ . '/includes/cavite_locations.php';
+$patientCaviteLocations = [];
+if (is_array($patientCaviteLocationSource)) {
+    foreach ($patientCaviteLocationSource as $locationCity => $locationBarangays) {
+        $cityName = trim((string) $locationCity);
+        if ($cityName === '' || !is_array($locationBarangays)) {
+            continue;
+        }
+        $patientCaviteLocations[$cityName] = array_values(array_unique(array_filter(array_map(
+            static fn ($barangay): string => trim((string) $barangay),
+            $locationBarangays
+        ), static fn (string $barangay): bool => $barangay !== '')));
+    }
+}
+$patientCaviteCities = array_keys($patientCaviteLocations);
+usort($patientCaviteCities, static fn (string $first, string $second): int => strnatcasecmp($first, $second));
+$patientCaviteLocationsJson = json_encode($patientCaviteLocations, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['account_action'] ?? '') === 'toggle_user') {
     $userId = (int) ($_POST['user_id'] ?? 0);
@@ -164,6 +181,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['account_action'] ?? '') ==
         $profileError = 'Please choose a valid sex.';
     } elseif (!in_array($civilStatus, ['', 'Single', 'Married', 'Widowed', 'Separated'], true)) {
         $profileError = 'Please choose a valid civil status.';
+    } elseif ($city !== '' && !array_key_exists($city, $patientCaviteLocations)) {
+        $profileError = 'Please choose a valid Cavite city or municipality.';
+    } elseif ($barangay !== '' && !in_array($barangay, $patientCaviteLocations[$city] ?? [], true)) {
+        $profileError = 'Please choose a valid barangay for the selected city or municipality.';
     } elseif ($dateOfBirth !== '' && !$birthDate) {
         $profileError = 'Please enter a valid date of birth.';
     } elseif ($dateOfBirth !== '' && $dateOfBirth > date('Y-m-d')) {
@@ -838,6 +859,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const successOk = document.getElementById("accountSuccessOk");
     const doctorModals = document.querySelectorAll("[data-account-doctor-modal]");
     const patientEditModals = document.querySelectorAll("[data-account-patient-modal]");
+    const patientCaviteLocations = ' . ($patientCaviteLocationsJson ?: '{}') . ';
     const disableDraftPrefix = "adminAccountDisableDraft:";
     let activeDisableUserId = "";
 
@@ -1018,6 +1040,40 @@ document.addEventListener("DOMContentLoaded", function () {
             modal.setAttribute("aria-hidden", "true");
         });
     }
+
+    function setupPatientLocationSelects() {
+        patientEditModals.forEach(function (modal) {
+            const citySelect = modal.querySelector("[data-patient-city-select]");
+            const barangaySelect = modal.querySelector("[data-patient-barangay-select]");
+            if (!citySelect || !barangaySelect) return;
+            const initialBarangay = barangaySelect.getAttribute("data-selected-barangay") || "";
+
+            function refreshBarangays(selectedBarangay) {
+                const barangays = Array.isArray(patientCaviteLocations[citySelect.value])
+                    ? patientCaviteLocations[citySelect.value]
+                    : [];
+                barangaySelect.innerHTML = "";
+                const placeholder = document.createElement("option");
+                placeholder.value = "";
+                placeholder.textContent = "Select barangay";
+                barangaySelect.appendChild(placeholder);
+                barangays.forEach(function (barangay) {
+                    const option = document.createElement("option");
+                    option.value = barangay;
+                    option.textContent = barangay;
+                    option.selected = barangay === selectedBarangay;
+                    barangaySelect.appendChild(option);
+                });
+                barangaySelect.disabled = barangays.length === 0;
+            }
+
+            citySelect.addEventListener("change", function () {
+                refreshBarangays("");
+            });
+            refreshBarangays(initialBarangay);
+        });
+    }
+    setupPatientLocationSelects();
 
     document.querySelectorAll("[data-open-account-doctor]").forEach(function (button) {
         button.addEventListener("click", function (event) {
@@ -1742,8 +1798,8 @@ include 'includes/header.php';
                                                 <div class="doctor-field"><label>Phone</label><input name="phone" value="<?php echo htmlspecialchars((string) ($user['phone'] ?? '')); ?>"></div>
                                                 <div class="doctor-field"><label>Civil status</label><select name="civil_status"><option value="">Select civil status</option><?php foreach (['Single', 'Married', 'Widowed', 'Separated'] as $civilOption): ?><option value="<?php echo htmlspecialchars($civilOption); ?>" <?php echo (($user['civil_status'] ?? '') === $civilOption) ? 'selected' : ''; ?>><?php echo htmlspecialchars($civilOption); ?></option><?php endforeach; ?></select></div>
                                                 <div class="doctor-field full"><label>Address</label><textarea name="address" rows="3"><?php echo htmlspecialchars((string) ($user['address'] ?? '')); ?></textarea></div>
-                                                <div class="doctor-field"><label>City / Municipality</label><input name="city" value="<?php echo htmlspecialchars((string) ($user['city'] ?? '')); ?>"></div>
-                                                <div class="doctor-field"><label>Barangay</label><input name="barangay" value="<?php echo htmlspecialchars((string) ($user['barangay'] ?? '')); ?>"></div>
+                                                <div class="doctor-field"><label>City / Municipality</label><select name="city" data-patient-city-select><option value="">Select city or municipality</option><?php foreach ($patientCaviteCities as $cityOption): ?><option value="<?php echo htmlspecialchars($cityOption, ENT_QUOTES, 'UTF-8'); ?>" <?php echo (($user['city'] ?? '') === $cityOption) ? 'selected' : ''; ?>><?php echo htmlspecialchars($cityOption); ?></option><?php endforeach; ?></select></div>
+                                                <div class="doctor-field"><label>Barangay</label><select name="barangay" data-patient-barangay-select data-selected-barangay="<?php echo htmlspecialchars((string) ($user['barangay'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>"><option value="">Select barangay</option><?php foreach (($patientCaviteLocations[(string) ($user['city'] ?? '')] ?? []) as $barangayOption): ?><option value="<?php echo htmlspecialchars($barangayOption, ENT_QUOTES, 'UTF-8'); ?>" <?php echo (($user['barangay'] ?? '') === $barangayOption) ? 'selected' : ''; ?>><?php echo htmlspecialchars($barangayOption); ?></option><?php endforeach; ?></select></div>
                                                 <div class="doctor-field"><label>Emergency contact</label><input name="emergency_contact_name" value="<?php echo htmlspecialchars((string) ($user['emergency_contact_name'] ?? '')); ?>"></div>
                                                 <div class="doctor-field"><label>Emergency relationship</label><input name="emergency_contact_relationship" value="<?php echo htmlspecialchars((string) ($user['emergency_contact_relationship'] ?? '')); ?>"></div>
                                                 <div class="doctor-field"><label>Emergency number</label><input name="emergency_contact_number" value="<?php echo htmlspecialchars((string) ($user['emergency_contact_number'] ?? '')); ?>"></div>
