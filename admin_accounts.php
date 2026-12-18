@@ -108,6 +108,110 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['account_action'] ?? '') ==
     exit();
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['account_action'] ?? '') === 'save_patient_profile') {
+    $userId = (int) ($_POST['user_id'] ?? 0);
+    $firstName = patientProfileTitleCaseNamePart((string) ($_POST['first_name'] ?? ''), true);
+    $middleName = patientProfileUppercaseNamePart((string) ($_POST['middle_name'] ?? ''), false);
+    $lastName = patientProfileTitleCaseNamePart((string) ($_POST['last_name'] ?? ''), true);
+    $suffix = patientProfileUppercaseNamePart((string) ($_POST['suffix'] ?? ''), false);
+    $email = clinic_email_canonical((string) ($_POST['email'] ?? ''));
+    $phone = trim((string) ($_POST['phone'] ?? ''));
+    $gender = trim((string) ($_POST['gender'] ?? ''));
+    $dateOfBirth = trim((string) ($_POST['date_of_birth'] ?? ''));
+    $civilStatus = trim((string) ($_POST['civil_status'] ?? ''));
+    $address = trim((string) ($_POST['address'] ?? ''));
+    $barangay = trim((string) ($_POST['barangay'] ?? ''));
+    $city = trim((string) ($_POST['city'] ?? ''));
+    $emergencyName = trim((string) ($_POST['emergency_contact_name'] ?? ''));
+    $emergencyRelationship = trim((string) ($_POST['emergency_contact_relationship'] ?? ''));
+    $emergencyNumber = trim((string) ($_POST['emergency_contact_number'] ?? ''));
+    $profileError = '';
+    $currentPatient = null;
+    $birthDate = null;
+
+    if ($dateOfBirth !== '') {
+        $birthDate = DateTime::createFromFormat('!Y-m-d', $dateOfBirth);
+        $birthDateErrors = DateTime::getLastErrors();
+        if (!($birthDate instanceof DateTime)
+            || ($birthDateErrors !== false && ($birthDateErrors['warning_count'] > 0 || $birthDateErrors['error_count'] > 0))
+            || $birthDate->format('Y-m-d') !== $dateOfBirth
+        ) {
+            $birthDate = null;
+        }
+    }
+
+    if ($userId > 0) {
+        $patientStmt = $conn->prepare("SELECT id, profile_photo FROM users WHERE id = ? AND role = 'patient' LIMIT 1");
+        $patientStmt->bind_param('i', $userId);
+        $patientStmt->execute();
+        $currentPatient = $patientStmt->get_result()->fetch_assoc() ?: null;
+        $patientStmt->close();
+    }
+
+    if (!$currentPatient) {
+        $profileError = 'Choose a valid patient account before saving.';
+    } elseif ($firstName === '' || $lastName === '') {
+        $profileError = 'Complete the patient name before saving.';
+    } elseif ($email !== '' && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $profileError = 'Please enter a valid email address.';
+    } elseif (!in_array($gender, ['', 'Male', 'Female'], true)) {
+        $profileError = 'Please choose a valid sex.';
+    } elseif (!in_array($civilStatus, ['', 'Single', 'Married', 'Widowed', 'Separated'], true)) {
+        $profileError = 'Please choose a valid civil status.';
+    } elseif ($dateOfBirth !== '' && !$birthDate) {
+        $profileError = 'Please enter a valid date of birth.';
+    } elseif ($dateOfBirth !== '' && $dateOfBirth > date('Y-m-d')) {
+        $profileError = 'Date of birth cannot be in the future.';
+    }
+
+    if ($profileError === '' && $email !== '') {
+        $emailCheck = $conn->prepare('SELECT id FROM users WHERE email_canonical = ? AND id <> ? LIMIT 1');
+        $emailCheck->bind_param('si', $email, $userId);
+        $emailCheck->execute();
+        if ($emailCheck->get_result()->fetch_assoc()) {
+            $profileError = 'That email address is already used by another account.';
+        }
+        $emailCheck->close();
+    }
+
+    if ($profileError === '') {
+        $age = '';
+        if ($birthDate instanceof DateTime) {
+            $age = (string) $birthDate->diff(new DateTime('today'))->y;
+        }
+        $result = updatePatientUserProfile($conn, $userId, [
+            'first_name' => $firstName,
+            'middle_name' => $middleName,
+            'last_name' => $lastName,
+            'suffix' => $suffix,
+            'email' => $email,
+            'phone' => $phone,
+            'gender' => $gender,
+            'date_of_birth' => $dateOfBirth,
+            'age' => $age,
+            'civil_status' => $civilStatus,
+            'address' => $address,
+            'barangay' => $barangay,
+            'city' => $city,
+            'emergency_contact_name' => $emergencyName,
+            'emergency_contact_relationship' => $emergencyRelationship,
+            'emergency_contact_number' => $emergencyNumber,
+        ], (string) ($currentPatient['profile_photo'] ?? ''), false);
+        if (!empty($result['ok'])) {
+            $_SESSION['success'] = 'Patient profile saved.';
+        } else {
+            $profileError = (string) ($result['error'] ?? 'Patient profile could not be saved.');
+        }
+    }
+
+    if ($profileError !== '') {
+        $_SESSION['error'] = $profileError;
+    }
+    $conn->close();
+    header('Location: admin_accounts');
+    exit();
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['account_action'] ?? '') === 'save_doctor_slots') {
     $userId = (int) ($_POST['user_id'] ?? 0);
     $days = $_POST['slot_day'] ?? [];
@@ -409,8 +513,8 @@ body{background:#f4f8fb;color:#1f343d}
 .directory-tools input:focus,.directory-tools select:focus{border-color:#0f7cc2;box-shadow:0 0 0 3px rgba(15,124,194,.1);outline:none}
 .directory-tools{display:grid;grid-template-columns:minmax(0,1fr) 190px 190px;gap:10px;padding:14px 22px;border-bottom:1px solid #e1ebf0}
 .account-list{display:grid}
-.account-list-head{display:grid;grid-template-columns:40px minmax(130px,1.2fr) minmax(135px,1fr) 82px 86px 150px;gap:10px;align-items:center;padding:12px 18px;border-bottom:1px solid #e4edf2;background:#f8fcff;color:#5f7280;font-size:.78rem;font-weight:950}
-.account-row{display:grid;grid-template-columns:40px minmax(130px,1.2fr) minmax(135px,1fr) 82px 86px 150px;gap:10px;align-items:center;padding:12px 18px;border-bottom:1px solid #e4edf2}
+.account-list-head{display:grid;grid-template-columns:40px minmax(130px,1.2fr) minmax(135px,1fr) 82px 86px 220px;gap:10px;align-items:center;padding:12px 18px;border-bottom:1px solid #e4edf2;background:#f8fcff;color:#5f7280;font-size:.78rem;font-weight:950}
+.account-row{display:grid;grid-template-columns:40px minmax(130px,1.2fr) minmax(135px,1fr) 82px 86px 220px;gap:10px;align-items:center;padding:12px 18px;border-bottom:1px solid #e4edf2}
 .account-row-patient{cursor:pointer;transition:background .15s ease,box-shadow .15s ease}
 .account-row-patient:hover,.account-row-patient:focus-visible{background:#f3faff;box-shadow:inset 3px 0 0 #0066cc;outline:none}
 .account-row-patient .account-name{color:#0066cc}
@@ -493,6 +597,10 @@ body{background:#f4f8fb;color:#1f343d}
 .account-disable-fields select:focus,.account-disable-fields textarea:focus{border-color:#0f7cc2;box-shadow:0 0 0 3px rgba(15,124,194,.1);outline:none}
 .account-disable-fields small{color:#708792;font-size:.76rem;line-height:1.4}
 .doctor-account-modal-card{width:min(1060px,100%);max-height:88vh;overflow:auto;position:relative}
+.patient-account-modal-card{width:min(880px,100%);max-height:90vh;overflow:auto;position:relative}
+.patient-account-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
+.patient-account-form-grid .full{grid-column:1/-1}
+@media(max-width:620px){.patient-account-form-grid{grid-template-columns:1fr}.patient-account-form-grid .full{grid-column:auto}}
 .account-modal-head{padding:22px;border-bottom:1px solid #e4edf2;background:#f8fcff}
 .doctor-modal-close{position:absolute;top:16px;right:16px;width:30px;height:30px;border:0;border-radius:7px;background:transparent;color:#8aa0ad;font-size:1.25rem;line-height:1;font-weight:900;cursor:pointer;z-index:2}
 .doctor-modal-close:hover{background:#eef4f8;color:#073b4c}
@@ -505,7 +613,8 @@ body{background:#f4f8fb;color:#1f343d}
 .doctor-name-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .doctor-field{display:grid;gap:6px;margin-bottom:11px}
 .doctor-field label{color:#5f7280;font-size:.82rem;font-weight:950}
-.doctor-field input,.doctor-field select{width:100%;min-height:42px;box-sizing:border-box;border:1px solid #cfe0e9;border-radius:7px;background:#fff;color:#183b4d;padding:9px 11px;font:inherit}
+.doctor-field input,.doctor-field select,.doctor-field textarea{width:100%;min-height:42px;box-sizing:border-box;border:1px solid #cfe0e9;border-radius:7px;background:#fff;color:#183b4d;padding:9px 11px;font:inherit}
+.doctor-field textarea{min-height:78px;resize:vertical}
 .doctor-field select.suffix-select{min-width:0;padding-right:34px;text-overflow:ellipsis}
 .doctor-slot-row{display:grid;grid-template-columns:minmax(135px,.9fr) minmax(130px,1fr) minmax(130px,1fr) auto;gap:10px;align-items:end;margin-bottom:10px}
 .doctor-modal-actions{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:10px;margin-top:12px}
@@ -612,7 +721,7 @@ body{background:#f4f8fb;color:#1f343d}
 .account-success-icon{display:inline-grid;place-items:center;width:58px;height:58px;margin-bottom:14px;border-radius:50%;background:#dcf7e7;color:#148047;font-size:1.8rem;font-weight:950}
 .account-success-card h2{margin:0 0 8px;color:#073b4c;font-size:1.24rem}
 .account-success-card p{margin:0 0 20px;color:#657b88;line-height:1.45}
-@media(max-width:1000px){.accounts-intro,.account-layout,.doctor-modal-grid,.patient-detail-body{grid-template-columns:1fr}.patient-detail-panel{border-right:0;border-bottom:1px solid #e8eef2}.patient-detail-panel:last-child{border-bottom:0}.account-totals{max-width:560px}.directory-tools{grid-template-columns:minmax(0,1fr) 170px 170px}.account-row,.account-list-head{grid-template-columns:40px minmax(0,1fr) 82px 86px 150px}.account-email{display:none}.patient-info-row{grid-template-columns:22px minmax(0,1fr);grid-template-areas:"icon label" ". value"}.patient-info-icon{grid-area:icon}.patient-info-label{grid-area:label}.patient-info-value{grid-area:value;text-align:left;margin-top:-4px}}
+@media(max-width:1000px){.accounts-intro,.account-layout,.doctor-modal-grid,.patient-detail-body{grid-template-columns:1fr}.patient-detail-panel{border-right:0;border-bottom:1px solid #e8eef2}.patient-detail-panel:last-child{border-bottom:0}.account-totals{max-width:560px}.directory-tools{grid-template-columns:minmax(0,1fr) 170px 170px}.account-row,.account-list-head{grid-template-columns:40px minmax(0,1fr) 82px 86px 220px}.account-email{display:none}.patient-info-row{grid-template-columns:22px minmax(0,1fr);grid-template-areas:"icon label" ". value"}.patient-info-icon{grid-area:icon}.patient-info-label{grid-area:label}.patient-info-value{grid-area:value;text-align:left;margin-top:-4px}}
 @media(max-width:620px){.accounts-page{padding:20px 13px 38px}.accounts-intro h1{font-size:1.65rem}.account-totals{grid-template-columns:1fr}.directory-tools{grid-template-columns:1fr}.account-list-head{display:none}.account-row{grid-template-columns:auto minmax(0,1fr)}.account-email,.account-role,.account-status,.account-actions{grid-column:1/-1}.account-actions{justify-content:flex-start;padding-left:55px}.account-meta{display:grid;gap:4px}.account-list-footer{align-items:flex-start;flex-direction:column}.account-pagination{width:100%;justify-content:flex-end}}
 ';
 
@@ -719,6 +828,7 @@ document.addEventListener("DOMContentLoaded", function () {
     const successModal = document.getElementById("accountSuccessModal");
     const successOk = document.getElementById("accountSuccessOk");
     const doctorModals = document.querySelectorAll("[data-account-doctor-modal]");
+    const patientEditModals = document.querySelectorAll("[data-account-patient-modal]");
     const disableDraftPrefix = "adminAccountDisableDraft:";
     let activeDisableUserId = "";
 
@@ -893,6 +1003,13 @@ document.addEventListener("DOMContentLoaded", function () {
         });
     }
 
+    function closePatientEditModals() {
+        patientEditModals.forEach(function (modal) {
+            modal.classList.remove("is-open");
+            modal.setAttribute("aria-hidden", "true");
+        });
+    }
+
     document.querySelectorAll("[data-open-account-doctor]").forEach(function (button) {
         button.addEventListener("click", function (event) {
             event.stopPropagation();
@@ -910,8 +1027,28 @@ document.addEventListener("DOMContentLoaded", function () {
             if (event.target === modal) closeDoctorModals();
         });
     });
+    document.querySelectorAll("[data-open-account-patient]").forEach(function (button) {
+        button.addEventListener("click", function (event) {
+            event.stopPropagation();
+            const modal = document.getElementById(button.getAttribute("data-open-account-patient") || "");
+            if (!modal) return;
+            modal.classList.add("is-open");
+            modal.setAttribute("aria-hidden", "false");
+        });
+    });
+    document.querySelectorAll("[data-close-account-patient]").forEach(function (button) {
+        button.addEventListener("click", closePatientEditModals);
+    });
+    patientEditModals.forEach(function (modal) {
+        modal.addEventListener("click", function (event) {
+            if (event.target === modal) closePatientEditModals();
+        });
+    });
     document.addEventListener("keydown", function (event) {
-        if (event.key === "Escape") closeDoctorModals();
+        if (event.key === "Escape") {
+            closeDoctorModals();
+            closePatientEditModals();
+        }
     });
 
     const patientModal = document.getElementById("patientDetailModal");
@@ -1438,6 +1575,7 @@ include 'includes/header.php';
                         $userRole,
                     ]);
                     $doctorModalId = 'accountDoctorModal' . (int) $user['id'];
+                    $patientModalId = 'accountPatientModal' . (int) $user['id'];
                     $doctorSlots = $userRole === 'doctor'
                         ? (($user['slots'] ?? []) ?: [['day_of_week' => 1, 'time_start' => '09:00:00', 'time_end' => '12:00:00']])
                         : [];
@@ -1466,6 +1604,7 @@ include 'includes/header.php';
                         <div class="account-actions">
                             <?php if ($userRole === 'patient'): ?>
                                 <span class="patient-view-hint">View profile</span>
+                                <button type="button" class="edit-link" data-open-account-patient="<?php echo htmlspecialchars($patientModalId); ?>">Edit</button>
                             <?php endif; ?>
                             <?php if ($userRole === 'doctor'): ?>
                                 <button type="button" class="edit-link" data-open-account-doctor="<?php echo htmlspecialchars($doctorModalId); ?>">Edit</button>
@@ -1564,6 +1703,46 @@ include 'includes/header.php';
                                             <?php endforeach; ?>
                                             <div class="doctor-modal-actions">
                                                 <button class="modal-secondary restore" type="submit">Save schedule</button>
+                                            </div>
+                                        </form>
+                                    </section>
+                                </div>
+                            </div>
+                        </div>
+                    <?php endif; ?>
+                    <?php if ($userRole === 'patient'): ?>
+                        <div class="account-modal" id="<?php echo htmlspecialchars($patientModalId); ?>" data-account-patient-modal aria-hidden="true">
+                            <div class="account-modal-card patient-account-modal-card" role="dialog" aria-modal="true" aria-labelledby="<?php echo htmlspecialchars($patientModalId); ?>Title">
+                                <button type="button" class="doctor-modal-close" data-close-account-patient aria-label="Close">&times;</button>
+                                <div class="account-modal-head">
+                                    <h2 id="<?php echo htmlspecialchars($patientModalId); ?>Title">Edit <?php echo htmlspecialchars((string) $user['full_name']); ?></h2>
+                                    <p>Update the patient profile details from one place.</p>
+                                </div>
+                                <div class="doctor-modal-grid">
+                                    <section class="doctor-modal-panel">
+                                        <h3>Patient profile</h3>
+                                        <form method="post">
+                                            <input type="hidden" name="account_action" value="save_patient_profile">
+                                            <input type="hidden" name="user_id" value="<?php echo (int) $user['id']; ?>">
+                                            <div class="patient-account-form-grid">
+                                                <div class="doctor-field"><label>First name</label><input name="first_name" value="<?php echo htmlspecialchars((string) ($user['first_name'] ?? '')); ?>" maxlength="40" required></div>
+                                                <div class="doctor-field"><label>Middle name / initial</label><input name="middle_name" value="<?php echo htmlspecialchars((string) ($user['middle_name'] ?? '')); ?>" maxlength="4"></div>
+                                                <div class="doctor-field"><label>Last name</label><input name="last_name" value="<?php echo htmlspecialchars((string) ($user['last_name'] ?? '')); ?>" maxlength="40" required></div>
+                                                <div class="doctor-field"><label>Suffix</label><input name="suffix" value="<?php echo htmlspecialchars((string) ($user['suffix'] ?? '')); ?>" maxlength="6"></div>
+                                                <div class="doctor-field"><label>Email</label><input type="email" name="email" value="<?php echo htmlspecialchars((string) ($user['email'] ?? '')); ?>"></div>
+                                                <div class="doctor-field"><label>Phone</label><input name="phone" value="<?php echo htmlspecialchars((string) ($user['phone'] ?? '')); ?>"></div>
+                                                <div class="doctor-field"><label>Sex</label><select name="gender"><option value="">Select sex</option><option value="Male" <?php echo (($user['gender'] ?? '') === 'Male') ? 'selected' : ''; ?>>Male</option><option value="Female" <?php echo (($user['gender'] ?? '') === 'Female') ? 'selected' : ''; ?>>Female</option></select></div>
+                                                <div class="doctor-field"><label>Date of birth</label><input type="date" name="date_of_birth" value="<?php echo htmlspecialchars((string) ($user['date_of_birth'] ?? '')); ?>" max="<?php echo date('Y-m-d'); ?>"></div>
+                                                <div class="doctor-field"><label>Civil status</label><select name="civil_status"><option value="">Select civil status</option><?php foreach (['Single', 'Married', 'Widowed', 'Separated'] as $civilOption): ?><option value="<?php echo htmlspecialchars($civilOption); ?>" <?php echo (($user['civil_status'] ?? '') === $civilOption) ? 'selected' : ''; ?>><?php echo htmlspecialchars($civilOption); ?></option><?php endforeach; ?></select></div>
+                                                <div class="doctor-field full"><label>Address</label><textarea name="address" rows="3"><?php echo htmlspecialchars((string) ($user['address'] ?? '')); ?></textarea></div>
+                                                <div class="doctor-field"><label>City / Municipality</label><input name="city" value="<?php echo htmlspecialchars((string) ($user['city'] ?? '')); ?>"></div>
+                                                <div class="doctor-field"><label>Barangay</label><input name="barangay" value="<?php echo htmlspecialchars((string) ($user['barangay'] ?? '')); ?>"></div>
+                                                <div class="doctor-field"><label>Emergency contact</label><input name="emergency_contact_name" value="<?php echo htmlspecialchars((string) ($user['emergency_contact_name'] ?? '')); ?>"></div>
+                                                <div class="doctor-field"><label>Emergency relationship</label><input name="emergency_contact_relationship" value="<?php echo htmlspecialchars((string) ($user['emergency_contact_relationship'] ?? '')); ?>"></div>
+                                                <div class="doctor-field"><label>Emergency number</label><input name="emergency_contact_number" value="<?php echo htmlspecialchars((string) ($user['emergency_contact_number'] ?? '')); ?>"></div>
+                                            </div>
+                                            <div class="doctor-modal-actions">
+                                                <button class="modal-secondary restore" type="submit">Save profile</button>
                                             </div>
                                         </form>
                                     </section>
