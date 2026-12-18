@@ -329,7 +329,6 @@ $totalPages = max(1, (int) ceil($totalRows / $pageSize));
 $page = min($page, $totalPages);
 $visibleRows = array_slice($reportRows, ($page - 1) * $pageSize, $pageSize);
 $showReport = (string) ($_GET['generate_report'] ?? '') === '1';
-$showFilterSuccess = (string) ($_GET['filter_applied'] ?? '') === '1';
 $reportLogoPath = clinic_info_logo_web_path($clinicInfo);
 
 function doctors_report_query(array $extra = []): string {
@@ -410,7 +409,6 @@ include __DIR__ . '/includes/header.php';
                 </select>
             </div>
             <div class="doctors-report-actions">
-                <button type="submit" name="filter_applied" value="1" class="doctors-report-btn doctors-report-btn-primary">Apply Filter</button>
                 <a href="doctors_report" class="doctors-report-btn doctors-report-btn-secondary">Reset</a>
                 <button type="submit" name="generate_report" value="1" class="doctors-report-btn doctors-report-btn-primary">Generate Report</button>
             </div>
@@ -487,23 +485,22 @@ include __DIR__ . '/includes/header.php';
         </div>
     </div>
 <?php endif; ?>
-<?php if ($showFilterSuccess): ?>
-    <div class="doctors-report-success-modal" id="doctorsReportFilterSuccess" role="dialog" aria-modal="true" aria-labelledby="doctorsReportFilterSuccessTitle">
-        <div class="doctors-report-success-card">
-            <span class="doctors-report-success-icon" aria-hidden="true">✓</span>
-            <h2 id="doctorsReportFilterSuccessTitle">Filters Applied</h2>
-            <p>The selected filters were applied successfully.</p>
-            <button type="button" class="doctors-report-btn doctors-report-btn-primary" id="doctorsReportFilterSuccessOk">OK</button>
-        </div>
-    </div>
-<?php endif; ?>
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     var reportForm = document.querySelector('.doctors-report-filters');
+    var searchTimer = null;
+    var submitFilters = function () {
+        if (!reportForm) return;
+        if (typeof reportForm.requestSubmit === 'function') {
+            reportForm.requestSubmit();
+        } else {
+            reportForm.submit();
+        }
+    };
     var doctorSelect = document.getElementById('doctorsReportDoctor');
     if (reportForm && doctorSelect) {
         doctorSelect.addEventListener('change', function () {
-            reportForm.submit();
+            submitFilters();
         });
     }
     var dateSelect = document.getElementById('doctorsReportDateRange');
@@ -512,22 +509,27 @@ document.addEventListener('DOMContentLoaded', function () {
         dateSelect.addEventListener('change', function () {
             customRange.classList.toggle('is-visible', dateSelect.value === 'custom');
             if (dateSelect.value !== 'custom' && reportForm) {
-                reportForm.submit();
+                submitFilters();
             }
         });
     }
     var statusSelect = document.getElementById('doctorsReportStatus');
     if (statusSelect && reportForm) {
         statusSelect.addEventListener('change', function () {
-            reportForm.submit();
+            submitFilters();
         });
     }
     var searchInput = document.getElementById('doctorsReportSearch');
     if (searchInput && reportForm) {
+        searchInput.addEventListener('input', function () {
+            window.clearTimeout(searchTimer);
+            searchTimer = window.setTimeout(submitFilters, 450);
+        });
         searchInput.addEventListener('keydown', function (event) {
             if (event.key === 'Enter') {
                 event.preventDefault();
-                reportForm.submit();
+                window.clearTimeout(searchTimer);
+                submitFilters();
             }
         });
     }
@@ -536,34 +538,11 @@ document.addEventListener('DOMContentLoaded', function () {
     if (dateFromInput && dateToInput && reportForm) {
         var submitCustomRange = function () {
             if (dateSelect && dateSelect.value === 'custom' && dateFromInput.value && dateToInput.value) {
-                reportForm.submit();
+                submitFilters();
             }
         };
         dateFromInput.addEventListener('change', submitCustomRange);
         dateToInput.addEventListener('change', submitCustomRange);
-    }
-    var filterSuccessModal = document.getElementById('doctorsReportFilterSuccess');
-    var filterSuccessOk = document.getElementById('doctorsReportFilterSuccessOk');
-    if (filterSuccessModal) {
-        var closeFilterSuccess = function () {
-            filterSuccessModal.style.display = 'none';
-            filterSuccessModal.setAttribute('aria-hidden', 'true');
-        };
-        if (filterSuccessOk) {
-            filterSuccessOk.addEventListener('click', closeFilterSuccess);
-            filterSuccessOk.focus();
-        }
-        filterSuccessModal.addEventListener('click', function (event) {
-            if (event.target === filterSuccessModal) closeFilterSuccess();
-        });
-        document.addEventListener('keydown', function (event) {
-            if (event.key === 'Escape') closeFilterSuccess();
-        });
-        var filterUrl = new URL(window.location.href);
-        filterUrl.searchParams.delete('filter_applied');
-        if (window.history && window.history.replaceState) {
-            window.history.replaceState({}, document.title, filterUrl.toString());
-        }
     }
     var printButton = document.getElementById('printDoctorsReport');
     var preview = document.getElementById('doctorsReportPreview');
