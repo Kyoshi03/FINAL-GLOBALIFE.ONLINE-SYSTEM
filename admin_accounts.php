@@ -598,6 +598,9 @@ body{background:#f4f8fb;color:#1f343d}
 .account-disable-fields small{color:#708792;font-size:.76rem;line-height:1.4}
 .doctor-account-modal-card{width:min(1060px,100%);max-height:88vh;overflow:auto;position:relative}
 .patient-account-modal-card{width:min(880px,100%);max-height:90vh;overflow:auto;position:relative}
+.patient-account-modal-card .doctor-modal-grid{display:block;padding:20px 24px 24px}
+.patient-account-modal-card .doctor-modal-panel{width:100%;box-sizing:border-box;padding:20px}
+.patient-account-modal-card .doctor-modal-actions{justify-content:flex-end;margin-top:16px}
 .patient-account-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}
 .patient-account-form-grid .full{grid-column:1/-1}
 @media(max-width:620px){.patient-account-form-grid{grid-template-columns:1fr}.patient-account-form-grid .full{grid-column:auto}}
