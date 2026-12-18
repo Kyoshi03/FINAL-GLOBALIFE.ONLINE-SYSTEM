@@ -2111,7 +2111,7 @@ include __DIR__ . '/includes/header.php';
                 </div>
                 <div class="appointment-filter-actions">
                     <a href="admin_view_appointments" class="filter-reset-btn" id="appointmentFilterReset">Reset</a>
-                    <a href="<?php echo htmlspecialchars(admin_appointment_url(['generate_report' => '1', 'report_type' => 'appointments']), ENT_QUOTES, 'UTF-8'); ?>" class="btn btn-primary">Generate Report</a>
+                    <a href="<?php echo htmlspecialchars(admin_appointment_url(['generate_report' => '1', 'report_type' => 'appointments']), ENT_QUOTES, 'UTF-8'); ?>" class="btn btn-primary" id="appointmentGenerateReport">Generate Report</a>
                 </div>
                 <div class="appointment-custom-range" id="appointmentCustomRange"<?php echo $appointmentDateRange === 'custom' ? '' : ' hidden'; ?>">
                     <div class="tool-field">
@@ -2631,6 +2631,7 @@ include __DIR__ . '/includes/header.php';
     var resetFilter = document.getElementById('appointmentFilterReset');
     var resultCount = document.getElementById('appointmentResultCount');
     var filterEmpty = document.getElementById('appointmentFilterEmpty');
+    var generateReportLink = document.getElementById('appointmentGenerateReport');
     var printReport = document.getElementById('printAppointmentReport');
     var reportResultModal = document.getElementById('appointmentReportModal');
     var rows = Array.prototype.slice.call(document.querySelectorAll('.appointment-row'));
@@ -2868,6 +2869,33 @@ include __DIR__ . '/includes/header.php';
         if (customRange) customRange.hidden = !(dateRangeFilter && dateRangeFilter.value === 'custom');
     }
 
+    function updateReportLink() {
+        if (!generateReportLink) return;
+        var reportUrl = new URL(generateReportLink.href, window.location.href);
+        var params = reportUrl.searchParams;
+        var range = dateRangeFilter && dateRangeFilter.value ? dateRangeFilter.value : 'all';
+        params.set('generate_report', '1');
+        params.set('report_type', 'appointments');
+        params.set('date_range', range);
+
+        if (range === 'custom') {
+            if (dateFromFilter && dateFromFilter.value) params.set('date_from', dateFromFilter.value);
+            else params.delete('date_from');
+            if (dateToFilter && dateToFilter.value) params.set('date_to', dateToFilter.value);
+            else params.delete('date_to');
+        } else {
+            params.delete('date_from');
+            params.delete('date_to');
+        }
+
+        var search = searchInput ? searchInput.value.trim() : '';
+        var status = statusFilter ? statusFilter.value : '';
+        if (search) params.set('search', search); else params.delete('search');
+        if (status) params.set('status', status); else params.delete('status');
+        reportUrl.search = params.toString();
+        generateReportLink.href = reportUrl.pathname + reportUrl.search + reportUrl.hash;
+    }
+
     function applyAppointmentFilters() {
         var q = searchInput ? searchInput.value.trim().toLowerCase() : '';
         var status = statusFilter ? statusFilter.value : '';
@@ -2898,13 +2926,16 @@ include __DIR__ . '/includes/header.php';
 
     [searchInput, statusFilter, dateRangeFilter, dateFromFilter, dateToFilter, dateFilter].forEach(function(control) {
         if (control) control.addEventListener('input', applyAppointmentFilters);
+        if (control) control.addEventListener('input', updateReportLink);
         if (control && control.tagName === 'SELECT') {
             control.addEventListener('change', function() {
                 if (control === dateRangeFilter) syncCustomRangeVisibility();
                 applyAppointmentFilters();
+                updateReportLink();
             });
         }
     });
+    updateReportLink();
     if (resetFilter && !dateRangeFilter) {
         resetFilter.addEventListener('click', function() {
             if (searchInput) searchInput.value = '';
