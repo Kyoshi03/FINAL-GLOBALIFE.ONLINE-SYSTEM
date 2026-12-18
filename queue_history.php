@@ -523,7 +523,6 @@ include 'includes/header.php';
         </div>
 
         <form class="history-filters" id="queueHistoryFilters" method="get" action="queue_history">
-            <input type="hidden" name="filter_applied" value="1">
             <div class="history-filter-group">
                 <label for="queueHistoryType">Type of Queue</label>
                 <select class="history-field" id="queueHistoryType" name="queue_type">
@@ -558,7 +557,6 @@ include 'includes/header.php';
                 </select>
             </div>
             <div class="history-filter-actions">
-                <button class="history-filter-btn" type="submit">Apply Filter</button>
                 <a class="history-reset-btn" href="queue_history">Reset</a>
                 <a class="history-generate-btn" href="<?php echo htmlspecialchars(queue_history_url(['generate_report' => '1', 'page' => 1])); ?>">Generate Report</a>
             </div>
@@ -696,30 +694,21 @@ include 'includes/header.php';
         </div>
     </div>
 
-    <div class="history-filter-success-modal" id="filterSuccessModal" role="dialog" aria-modal="true" aria-labelledby="filterSuccessTitle"<?php echo (isset($_GET['filter_applied']) && $dateRangeError === '') ? '' : ' hidden'; ?>>
-        <div class="history-filter-success-card">
-            <div class="history-filter-success-body">
-                <span class="history-filter-success-icon" aria-hidden="true">✓</span>
-                <h2 id="filterSuccessTitle">Filters Applied</h2>
-                <p>You have successfully applied the filters.</p>
-                <button class="history-filter-btn" type="button" id="filterSuccessOk">OK</button>
-            </div>
-        </div>
-    </div>
 </main>
 
 <script>
     (function () {
         var form = document.getElementById('queueHistoryFilters');
+        var queueType = document.getElementById('queueHistoryType');
         var range = document.getElementById('queueHistoryDateRange');
         var status = document.getElementById('queueHistoryStatus');
+        var search = document.getElementById('queueHistorySearch');
         var customRange = document.getElementById('queueHistoryCustomRange');
         var validation = document.getElementById('queueHistoryValidation');
         var report = document.getElementById('queueHistoryReport');
         var closeReport = document.getElementById('closeQueueHistoryReport');
         var printReport = document.getElementById('printQueueHistoryReport');
-        var filterSuccessModal = document.getElementById('filterSuccessModal');
-        var filterSuccessOk = document.getElementById('filterSuccessOk');
+        var searchTimer = null;
 
         function syncCustomRange() {
             var isCustom = range && range.value === 'custom';
@@ -732,11 +721,39 @@ include 'includes/header.php';
             validation.hidden = false;
         }
 
+        function clearValidation() {
+            if (validation) validation.hidden = true;
+        }
+
+        function submitFilters() {
+            if (!form) return;
+            if (typeof form.requestSubmit === 'function') {
+                form.requestSubmit();
+            } else {
+                form.submit();
+            }
+        }
+
+        function submitCustomRangeIfValid() {
+            var startInput = document.getElementById('queueHistoryDateFrom');
+            var endInput = document.getElementById('queueHistoryDateTo');
+            var start = startInput ? startInput.value : '';
+            var end = endInput ? endInput.value : '';
+            if (!start || !end) return;
+            if (end < start) {
+                showValidation('End Date cannot be earlier than Start Date.');
+                return;
+            }
+            clearValidation();
+            submitFilters();
+        }
+
         if (form && range && customRange) {
             syncCustomRange();
             range.addEventListener('change', function () {
                 syncCustomRange();
-                if (range.value !== 'custom') form.submit();
+                clearValidation();
+                if (range.value !== 'custom') submitFilters();
             });
             form.addEventListener('submit', function (event) {
                 if (range.value !== 'custom') return;
@@ -750,11 +767,24 @@ include 'includes/header.php';
                     showValidation('End Date cannot be earlier than Start Date.');
                 }
             });
+            var customDateInputs = form.querySelectorAll('[data-custom-date]');
+            customDateInputs.forEach(function (input) {
+                input.addEventListener('change', submitCustomRangeIfValid);
+            });
         }
 
-        if (form && status) {
-            status.addEventListener('change', function () {
-                form.submit();
+        if (form && queueType) queueType.addEventListener('change', submitFilters);
+        if (form && status) status.addEventListener('change', submitFilters);
+        if (form && search) {
+            search.addEventListener('input', function () {
+                window.clearTimeout(searchTimer);
+                searchTimer = window.setTimeout(submitFilters, 450);
+            });
+            search.addEventListener('keydown', function (event) {
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                window.clearTimeout(searchTimer);
+                submitFilters();
             });
         }
 
@@ -764,23 +794,6 @@ include 'includes/header.php';
             document.body.classList.remove('history-report-open');
         }
 
-        function closeFilterSuccessModal() {
-            if (!filterSuccessModal) return;
-            filterSuccessModal.hidden = true;
-        }
-
-        if (filterSuccessOk) filterSuccessOk.addEventListener('click', closeFilterSuccessModal);
-        if (filterSuccessModal) filterSuccessModal.addEventListener('click', function (event) {
-            if (event.target === filterSuccessModal) closeFilterSuccessModal();
-        });
-        if (filterSuccessModal && !filterSuccessModal.hidden) {
-            var filterUrl = new URL(window.location.href);
-            filterUrl.searchParams.delete('filter_applied');
-            if (window.history && window.history.replaceState) {
-                window.history.replaceState({}, document.title, filterUrl.toString());
-            }
-        }
-
         if (closeReport) closeReport.addEventListener('click', closeReportModal);
         if (report) report.addEventListener('click', function (event) {
             if (event.target === report) closeReportModal();
@@ -788,7 +801,6 @@ include 'includes/header.php';
         document.addEventListener('keydown', function (event) {
             if (event.key !== 'Escape') return;
             if (report && !report.hidden) closeReportModal();
-            if (filterSuccessModal && !filterSuccessModal.hidden) closeFilterSuccessModal();
         });
 
         if (printReport) {
