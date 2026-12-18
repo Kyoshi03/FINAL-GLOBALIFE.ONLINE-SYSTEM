@@ -62,6 +62,11 @@ switch ($dateRange) {
 }
 
 $search = trim((string) ($_GET['search'] ?? ''));
+$queueTypeFilter = strtolower(trim((string) ($_GET['queue_type'] ?? 'all')));
+$allowedQueueTypeFilters = ['all', 'online', 'walk_in'];
+if (!in_array($queueTypeFilter, $allowedQueueTypeFilters, true)) {
+    $queueTypeFilter = 'all';
+}
 $statusFilter = strtolower(trim((string) ($_GET['status'] ?? 'all')));
 $allowedStatusFilters = ['all', 'completed', 'cancelled'];
 if (!in_array($statusFilter, $allowedStatusFilters, true)) {
@@ -149,6 +154,14 @@ function queue_history_status_filter_label(string $status): string {
     ][$status] ?? 'All Statuses';
 }
 
+function queue_history_type_filter_label(string $queueType): string {
+    return [
+        'all' => 'All Queue Types',
+        'online' => 'Online Queue',
+        'walk_in' => 'Walk-in Queue',
+    ][$queueType] ?? 'All Queue Types';
+}
+
 function queue_history_init_schema(mysqli $conn): void {
     $conn->query("CREATE TABLE IF NOT EXISTS clinic_queue (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -190,6 +203,7 @@ function queue_history_url(array $overrides = []): string {
         'date_range' => $_GET['date_range'] ?? 'all',
         'date_from' => $_GET['date_from'] ?? '',
         'date_to' => $_GET['date_to'] ?? '',
+        'queue_type' => $_GET['queue_type'] ?? 'all',
         'search' => $_GET['search'] ?? '',
         'status' => $_GET['status'] ?? 'all',
         'page' => $_GET['page'] ?? 1,
@@ -355,6 +369,12 @@ if ($dateRangeError === '') {
     $types = 'ss';
     $params = [$dateFrom, $dateTo];
 
+    if ($queueTypeFilter !== 'all') {
+        $where .= ' AND q.queue_type = ?';
+        $types .= 's';
+        $params[] = $queueTypeFilter;
+    }
+
     if ($statusFilter !== 'all') {
         $where .= ' AND q.status = ?';
         $types .= 's';
@@ -389,7 +409,7 @@ if ($page > $totalPages) {
 $offset = ($page - 1) * $perPage;
 $historyRows = array_slice($allHistoryRows, $offset, $perPage);
 $dateRangeLabel = queue_history_date_range_label($dateFrom, $dateTo);
-$filterLabel = queue_history_filter_label($dateRange) . ' / ' . queue_history_status_filter_label($statusFilter);
+$filterLabel = queue_history_type_filter_label($queueTypeFilter) . ' / ' . queue_history_filter_label($dateRange) . ' / ' . queue_history_status_filter_label($statusFilter);
 $downloadPdf = strtolower((string) ($_GET['download'] ?? '')) === 'pdf';
 $showReportPreview = (string) ($_GET['generate_report'] ?? '') === '1';
 $conn->close();
@@ -405,7 +425,7 @@ body { background:#f4f9fd; color:#10233f; }
 .history-head { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:18px 20px; background:#eaf7ff; border-bottom:1px solid #dce8ef; }
 .history-head h1 { margin:0; color:#073b4c; font-size:1.28rem; font-weight:700; }
 .history-head a { color:#0066cc; font-weight:700; text-decoration:none; }
-.history-filters { display:grid; grid-template-columns:minmax(190px,.65fr) minmax(240px,1fr) minmax(160px,.5fr) auto; gap:12px; align-items:end; padding:18px 20px; border-bottom:1px solid #e6eef4; }
+.history-filters { display:grid; grid-template-columns:minmax(160px,.55fr) minmax(170px,.55fr) minmax(240px,1fr) minmax(150px,.5fr) auto; gap:12px; align-items:end; padding:18px 20px; border-bottom:1px solid #e6eef4; }
 .history-filter-group { display:grid; gap:7px; }
 .history-filter-group label { color:#1a3342; font-size:.78rem; font-weight:800; }
 .history-field { width:100%; min-height:42px; box-sizing:border-box; border:1px solid #dce8ef; border-radius:8px; padding:9px 12px; color:#1a3342; background:#fff; font:inherit; font-size:.875rem; font-weight:500; }
@@ -504,6 +524,14 @@ include 'includes/header.php';
 
         <form class="history-filters" id="queueHistoryFilters" method="get" action="queue_history">
             <input type="hidden" name="filter_applied" value="1">
+            <div class="history-filter-group">
+                <label for="queueHistoryType">Type of Queue</label>
+                <select class="history-field" id="queueHistoryType" name="queue_type">
+                    <option value="all"<?php echo $queueTypeFilter === 'all' ? ' selected' : ''; ?>>All Queue Types</option>
+                    <option value="online"<?php echo $queueTypeFilter === 'online' ? ' selected' : ''; ?>>Online Queue</option>
+                    <option value="walk_in"<?php echo $queueTypeFilter === 'walk_in' ? ' selected' : ''; ?>>Walk-in Queue</option>
+                </select>
+            </div>
             <div class="history-filter-group">
                 <label for="queueHistoryDateRange">Date Filter</label>
                 <select class="history-field" id="queueHistoryDateRange" name="date_range">
