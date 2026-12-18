@@ -146,17 +146,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['account_action'] ?? '') ==
     $currentPatient = null;
     $birthDate = null;
 
-    if ($dateOfBirth !== '') {
-        $birthDate = DateTime::createFromFormat('!Y-m-d', $dateOfBirth);
-        $birthDateErrors = DateTime::getLastErrors();
-        if (!($birthDate instanceof DateTime)
-            || ($birthDateErrors !== false && ($birthDateErrors['warning_count'] > 0 || $birthDateErrors['error_count'] > 0))
-            || $birthDate->format('Y-m-d') !== $dateOfBirth
-        ) {
-            $birthDate = null;
-        }
-    }
-
     if ($userId > 0) {
         $patientStmt = $conn->prepare("SELECT id, profile_photo, gender, date_of_birth, age FROM users WHERE id = ? AND role = 'patient' LIMIT 1");
         $patientStmt->bind_param('i', $userId);
@@ -169,6 +158,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['account_action'] ?? '') ==
         // Sex and date of birth are fixed patient records, not admin-editable fields.
         $gender = trim((string) ($currentPatient['gender'] ?? ''));
         $dateOfBirth = trim((string) ($currentPatient['date_of_birth'] ?? ''));
+
+        // These fields are not submitted by the edit form, so validate the
+        // stored date only after loading the fixed value from the database.
+        if ($dateOfBirth !== '') {
+            $birthDate = DateTime::createFromFormat('!Y-m-d', $dateOfBirth);
+            $birthDateErrors = DateTime::getLastErrors();
+            if (!($birthDate instanceof DateTime)
+                || ($birthDateErrors !== false && ($birthDateErrors['warning_count'] > 0 || $birthDateErrors['error_count'] > 0))
+                || $birthDate->format('Y-m-d') !== $dateOfBirth
+            ) {
+                $birthDate = null;
+            }
+        }
     }
 
     if (!$currentPatient) {
