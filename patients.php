@@ -6175,7 +6175,7 @@ include 'includes/header.php';
                             </div>
                             <div class="profile-field">
                                 <label for="modal_civil_status">Civil status</label>
-                                <input type="text" id="modal_civil_status" name="civil_status" value="<?php echo htmlspecialchars($userDetails['civil_status'] ?? 'Not provided'); ?>" readonly aria-readonly="true">
+                                <input type="text" id="modal_civil_status" name="civil_status" value="<?php echo htmlspecialchars(trim((string) ($userDetails['civil_status'] ?? '')) !== '' ? (string) $userDetails['civil_status'] : 'Not provided'); ?>" readonly aria-readonly="true">
                             </div>
                             <div class="profile-field">
                                 <label>Age</label>
