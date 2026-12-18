@@ -141,11 +141,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['account_action'] ?? '') ==
     }
 
     if ($userId > 0) {
-        $patientStmt = $conn->prepare("SELECT id, profile_photo FROM users WHERE id = ? AND role = 'patient' LIMIT 1");
+        $patientStmt = $conn->prepare("SELECT id, profile_photo, gender, date_of_birth, age FROM users WHERE id = ? AND role = 'patient' LIMIT 1");
         $patientStmt->bind_param('i', $userId);
         $patientStmt->execute();
         $currentPatient = $patientStmt->get_result()->fetch_assoc() ?: null;
         $patientStmt->close();
+    }
+
+    if ($currentPatient) {
+        // Sex and date of birth are fixed patient records, not admin-editable fields.
+        $gender = trim((string) ($currentPatient['gender'] ?? ''));
+        $dateOfBirth = trim((string) ($currentPatient['date_of_birth'] ?? ''));
     }
 
     if (!$currentPatient) {
@@ -175,7 +181,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['account_action'] ?? '') ==
     }
 
     if ($profileError === '') {
-        $age = '';
+        $age = trim((string) ($currentPatient['age'] ?? ''));
         if ($birthDate instanceof DateTime) {
             $age = (string) $birthDate->diff(new DateTime('today'))->y;
         }
@@ -1734,8 +1740,6 @@ include 'includes/header.php';
                                                 <div class="doctor-field"><label>Suffix</label><input name="suffix" value="<?php echo htmlspecialchars((string) ($user['suffix'] ?? '')); ?>" maxlength="6"></div>
                                                 <div class="doctor-field"><label>Email</label><input type="email" name="email" value="<?php echo htmlspecialchars((string) ($user['email'] ?? '')); ?>"></div>
                                                 <div class="doctor-field"><label>Phone</label><input name="phone" value="<?php echo htmlspecialchars((string) ($user['phone'] ?? '')); ?>"></div>
-                                                <div class="doctor-field"><label>Sex</label><select name="gender"><option value="">Select sex</option><option value="Male" <?php echo (($user['gender'] ?? '') === 'Male') ? 'selected' : ''; ?>>Male</option><option value="Female" <?php echo (($user['gender'] ?? '') === 'Female') ? 'selected' : ''; ?>>Female</option></select></div>
-                                                <div class="doctor-field"><label>Date of birth</label><input type="date" name="date_of_birth" value="<?php echo htmlspecialchars((string) ($user['date_of_birth'] ?? '')); ?>" max="<?php echo date('Y-m-d'); ?>"></div>
                                                 <div class="doctor-field"><label>Civil status</label><select name="civil_status"><option value="">Select civil status</option><?php foreach (['Single', 'Married', 'Widowed', 'Separated'] as $civilOption): ?><option value="<?php echo htmlspecialchars($civilOption); ?>" <?php echo (($user['civil_status'] ?? '') === $civilOption) ? 'selected' : ''; ?>><?php echo htmlspecialchars($civilOption); ?></option><?php endforeach; ?></select></div>
                                                 <div class="doctor-field full"><label>Address</label><textarea name="address" rows="3"><?php echo htmlspecialchars((string) ($user['address'] ?? '')); ?></textarea></div>
                                                 <div class="doctor-field"><label>City / Municipality</label><input name="city" value="<?php echo htmlspecialchars((string) ($user['city'] ?? '')); ?>"></div>
