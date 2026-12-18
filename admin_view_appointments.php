@@ -2081,7 +2081,6 @@ include __DIR__ . '/includes/header.php';
     <?php if (!empty($appointments) && !$isClinicalAppointmentsView): ?>
         <section class="appointments-filter-card" aria-label="Appointment filters">
             <form class="appointment-tools admin-history-filters" id="appointmentHistoryFilters" method="get" action="admin_view_appointments">
-                <input type="hidden" name="filter_applied" value="1">
                 <div class="tool-field">
                     <label for="appointmentDateRange">Date Filter</label>
                     <select id="appointmentDateRange" name="date_range">
@@ -2111,7 +2110,6 @@ include __DIR__ . '/includes/header.php';
                     </select>
                 </div>
                 <div class="appointment-filter-actions">
-                    <button type="submit" class="btn btn-primary">Apply Filter</button>
                     <a href="admin_view_appointments" class="filter-reset-btn" id="appointmentFilterReset">Reset</a>
                     <a href="<?php echo htmlspecialchars(admin_appointment_url(['generate_report' => '1', 'report_type' => 'appointments']), ENT_QUOTES, 'UTF-8'); ?>" class="btn btn-primary">Generate Report</a>
                 </div>
@@ -2588,17 +2586,6 @@ include __DIR__ . '/includes/header.php';
     </div>
 </div>
 
-<div class="appointment-modal" id="filterSuccessModal" aria-hidden="true">
-    <div class="appointment-modal-card appointment-success-card" role="dialog" aria-modal="true" aria-labelledby="filterSuccessTitle">
-        <div class="appointment-success-body">
-            <span class="appointment-success-icon" aria-hidden="true">✓</span>
-            <h3 id="filterSuccessTitle">Filters Applied</h3>
-            <p id="filterSuccessText">You have successfully applied the filters.</p>
-            <button type="button" class="btn btn-confirm" id="filterSuccessOk">OK</button>
-        </div>
-    </div>
-</div>
-
 <?php include __DIR__ . '/includes/appointment_reschedule_ui.php'; ?>
 
 <script>
@@ -2627,9 +2614,6 @@ include __DIR__ . '/includes/header.php';
     var successTitle = document.getElementById('statusSuccessTitle');
     var successText = document.getElementById('statusSuccessText');
     var successOk = document.getElementById('statusSuccessOk');
-    var filterSuccessModal = document.getElementById('filterSuccessModal');
-    var filterSuccessOk = document.getElementById('filterSuccessOk');
-    var filterApplied = <?php echo json_encode(isset($_GET['filter_applied']) && $appointmentDateError === ''); ?>;
     var rejectionSuccess = <?php echo json_encode($rescheduleRejectionSuccess, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>;
     var cancelReasonWrap = document.getElementById('statusCancelReasonWrap');
     var cancelReasonInput = document.getElementById('statusCancelReason');
@@ -2683,7 +2667,6 @@ include __DIR__ . '/includes/header.php';
         closeModal(confirmModal);
         closeModal(rejectionModal);
         closeModal(successModal);
-        closeModal(filterSuccessModal);
         closeModal(reportResultModal);
         pendingForm = null;
         if (cancelReasonInput) cancelReasonInput.value = '';
@@ -2726,22 +2709,6 @@ include __DIR__ . '/includes/header.php';
                 : (status === 'completed' ? 'Appointment completed successfully.' : 'Appointment confirmed successfully.'));
         }
         openModal(successModal);
-    }
-    function showFilterSuccess() {
-        openModal(filterSuccessModal);
-    }
-    if (filterSuccessOk) {
-        filterSuccessOk.addEventListener('click', function() {
-            closeModal(filterSuccessModal);
-        });
-    }
-    if (filterApplied) {
-        var filterUrl = new URL(window.location.href);
-        filterUrl.searchParams.delete('filter_applied');
-        if (window.history && window.history.replaceState) {
-            window.history.replaceState({}, document.title, filterUrl.toString());
-        }
-        showFilterSuccess();
     }
     function showDetails(row) {
         if (!row || !detailGrid) return;

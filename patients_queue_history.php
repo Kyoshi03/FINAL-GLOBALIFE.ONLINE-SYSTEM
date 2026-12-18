@@ -254,7 +254,6 @@ include __DIR__ . '/includes/header.php';
 <main class="appointments-container patient-history-page">
     <section class="appointments-filter-card" aria-label="Queue history filters">
         <form class="appointment-tools patient-filters" id="queueHistoryFilterForm" method="get" action="patients_queue_history">
-            <input type="hidden" name="filter_applied" value="1">
             <div class="tool-field">
                 <label for="queueHistorySearch">Search queue history</label>
                 <input type="search" id="queueHistorySearch" name="search" value="<?php echo htmlspecialchars($search); ?>" placeholder="Search queue number, service, or date">
@@ -272,7 +271,6 @@ include __DIR__ . '/includes/header.php';
                     <option value="custom"<?php echo $dateFilter === 'custom' ? ' selected' : ''; ?>>Custom Date Range</option>
                 </select>
             </div>
-            <button type="submit" class="btn btn-primary">Apply Filter</button>
             <a href="patients_queue_history" class="filter-reset-btn">Reset</a>
             <div class="queue-custom-range" id="queueCustomDateRange"<?php echo $dateFilter === 'custom' ? '' : ' hidden'; ?>>
                 <div class="tool-field">
@@ -287,17 +285,6 @@ include __DIR__ . '/includes/header.php';
             <?php if ($dateFilterError !== ''): ?><p class="queue-date-error" role="alert"><?php echo htmlspecialchars($dateFilterError); ?></p><?php endif; ?>
         </form>
     </section>
-
-    <div class="filter-success-modal" id="filterSuccessModal" role="dialog" aria-modal="true" aria-labelledby="filterSuccessTitle"<?php echo (isset($_GET['filter_applied']) && $dateFilterError === '') ? '' : ' hidden'; ?>>
-        <div class="filter-success-card">
-            <div class="filter-success-body">
-                <span class="filter-success-icon" aria-hidden="true">✓</span>
-                <h2 id="filterSuccessTitle">Filters Applied</h2>
-                <p>You have successfully applied the filters.</p>
-                <button type="button" class="btn btn-primary" id="filterSuccessOk">OK</button>
-            </div>
-        </div>
-    </div>
 
     <section class="appointments-table-wrapper" aria-label="Queue history">
         <?php if (empty($queueHistory)): ?>
@@ -353,30 +340,45 @@ include __DIR__ . '/includes/header.php';
 document.addEventListener('DOMContentLoaded', function () {
     var form = document.getElementById('queueHistoryFilterForm');
     var filter = document.getElementById('queueHistoryDateFilter');
+    var search = document.getElementById('queueHistorySearch');
     var customRange = document.getElementById('queueCustomDateRange');
     var start = document.getElementById('queueHistoryStartDate');
     var end = document.getElementById('queueHistoryEndDate');
-    var successModal = document.getElementById('filterSuccessModal');
-    var successOk = document.getElementById('filterSuccessOk');
-    function closeSuccessModal() {
-        if (successModal) successModal.hidden = true;
-    }
-    if (successOk) successOk.addEventListener('click', closeSuccessModal);
-    if (successModal) successModal.addEventListener('click', function (event) {
-        if (event.target === successModal) closeSuccessModal();
-    });
-    if (successModal && !successModal.hidden) {
-        var filterUrl = new URL(window.location.href);
-        filterUrl.searchParams.delete('filter_applied');
-        if (window.history && window.history.replaceState) {
-            window.history.replaceState({}, document.title, filterUrl.toString());
-        }
-    }
     if (!form || !filter || !customRange) return;
+    var searchTimer = null;
+    function submitFilters() {
+        if (typeof form.requestSubmit === 'function') form.requestSubmit();
+        else form.submit();
+    }
     function toggleCustomRange() {
         customRange.hidden = filter.value !== 'custom';
     }
     filter.addEventListener('change', toggleCustomRange);
+    filter.addEventListener('change', function () {
+        if (filter.value !== 'custom') submitFilters();
+    });
+    if (search) {
+        search.addEventListener('input', function () {
+            window.clearTimeout(searchTimer);
+            searchTimer = window.setTimeout(submitFilters, 450);
+        });
+        search.addEventListener('keydown', function (event) {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            window.clearTimeout(searchTimer);
+            submitFilters();
+        });
+    }
+    function submitCustomRangeIfValid() {
+        if (!start.value || !end.value) return;
+        if (end.value < start.value) {
+            window.alert('End Date cannot be earlier than Start Date.');
+            return;
+        }
+        submitFilters();
+    }
+    start.addEventListener('change', submitCustomRangeIfValid);
+    end.addEventListener('change', submitCustomRangeIfValid);
     form.addEventListener('submit', function (event) {
         if (filter.value !== 'custom') return;
         if (!start.value || !end.value || end.value < start.value) {

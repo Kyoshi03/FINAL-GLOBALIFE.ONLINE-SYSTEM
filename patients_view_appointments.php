@@ -1688,7 +1688,6 @@ include __DIR__ . '/includes/header.php';
                     </div>
                 <?php endif; ?>
                 <?php if ($userRole !== 'patient' || $patientAppointmentView === 'history'): ?>
-                    <button type="button" class="btn btn-primary" id="appointmentFilterApply">Apply Filter</button>
                     <button type="button" class="filter-reset-btn" id="appointmentFilterReset">Reset</button>
                 <?php endif; ?>
                 <?php if ($userRole !== 'patient' || $patientAppointmentView === 'history'): ?>
@@ -2178,17 +2177,6 @@ include __DIR__ . '/includes/header.php';
     </div>
 </div>
 
-<div class="appointment-modal" id="filterSuccessModal" aria-hidden="true">
-    <div class="appointment-modal-card appointment-success-card" role="dialog" aria-modal="true" aria-labelledby="filterSuccessTitle">
-        <div class="appointment-success-body">
-            <span class="appointment-success-icon" aria-hidden="true">✓</span>
-            <h3 id="filterSuccessTitle">Filters Applied</h3>
-            <p id="filterSuccessText">You have successfully applied the filters.</p>
-            <button type="button" class="btn btn-confirm" id="filterSuccessOk">OK</button>
-        </div>
-    </div>
-</div>
-
 <?php include __DIR__ . '/includes/appointment_reschedule_ui.php'; ?>
 
 <script>
@@ -2205,8 +2193,6 @@ include __DIR__ . '/includes/header.php';
     var successTitle = document.getElementById('statusSuccessTitle');
     var successText = document.getElementById('statusSuccessText');
     var successOk = document.getElementById('statusSuccessOk');
-    var filterSuccessModal = document.getElementById('filterSuccessModal');
-    var filterSuccessOk = document.getElementById('filterSuccessOk');
     var cancelReasonWrap = document.getElementById('statusCancelReasonWrap');
     var cancelReasonInput = document.getElementById('statusCancelReason');
     var cancelDetailsInput = document.getElementById('statusCancelDetails');
@@ -2221,7 +2207,6 @@ include __DIR__ . '/includes/header.php';
     var dateToInput = document.getElementById('appointmentDateTo');
     var customDateRange = document.getElementById('patientCustomDateRange');
     var dateError = document.getElementById('patientDateError');
-    var filterApply = document.getElementById('appointmentFilterApply');
     var resetFilter = document.getElementById('appointmentFilterReset');
     var resultCount = document.getElementById('appointmentResultCount');
     var filterEmpty = document.getElementById('appointmentFilterEmpty');
@@ -2250,7 +2235,6 @@ include __DIR__ . '/includes/header.php';
         closeModal(detailModal);
         closeModal(confirmModal);
         closeModal(successModal);
-        closeModal(filterSuccessModal);
         closeModal(reportResultModal);
         pendingForm = null;
         if (cancelReasonInput) cancelReasonInput.value = '';
@@ -2500,38 +2484,35 @@ include __DIR__ . '/includes/header.php';
         dateRangeFilter.addEventListener('change', function() {
             customDateRangeApplied = false;
             toggleCustomDateRange();
+            if (dateRangeFilter.value !== 'custom') applyAppointmentFilters();
         });
     }
-    if (isPatientActiveAppointments && statusFilter) {
+    if (searchInput) {
+        searchInput.addEventListener('input', applyAppointmentFilters);
+    }
+    if (statusFilter) {
         statusFilter.addEventListener('change', function() {
-            syncStatusFilterToUrl();
+            if (isPatientActiveAppointments) syncStatusFilterToUrl();
             applyAppointmentFilters();
         });
     }
-    if (filterApply) {
-        filterApply.addEventListener('click', function() {
-            if (!dateRangeFilter || dateRangeFilter.value !== 'custom') {
-                customDateRangeApplied = false;
-                syncStatusFilterToUrl();
-                applyAppointmentFilters();
-                openModal(filterSuccessModal);
-                return;
-            }
-            if (!dateFromInput || !dateToInput || !dateFromInput.value || !dateToInput.value) {
-                setDateError('Select a Start Date and End Date.');
-                return;
-            }
-            if (dateToInput.value < dateFromInput.value) {
-                setDateError('End Date cannot be earlier than Start Date.');
-                return;
-            }
-            setDateError('');
-            customDateRangeApplied = true;
-            syncStatusFilterToUrl();
-            applyAppointmentFilters();
-            openModal(filterSuccessModal);
-        });
+    function applyPatientCustomDateRange() {
+        if (!dateRangeFilter || dateRangeFilter.value !== 'custom') return;
+        if (!dateFromInput || !dateToInput || !dateFromInput.value || !dateToInput.value) {
+            setDateError('Select a Start Date and End Date.');
+            return;
+        }
+        if (dateToInput.value < dateFromInput.value) {
+            setDateError('End Date cannot be earlier than Start Date.');
+            return;
+        }
+        setDateError('');
+        customDateRangeApplied = true;
+        applyAppointmentFilters();
     }
+    [dateFromInput, dateToInput].forEach(function(input) {
+        if (input) input.addEventListener('change', applyPatientCustomDateRange);
+    });
     if (resetFilter) {
         resetFilter.addEventListener('click', function() {
             if (searchInput) searchInput.value = '';
@@ -2727,11 +2708,6 @@ include __DIR__ . '/includes/header.php';
     if (successOk) {
         successOk.addEventListener('click', function() {
             window.location.href = <?php echo json_encode($appointmentReturnUrl, JSON_UNESCAPED_SLASHES); ?>;
-        });
-    }
-    if (filterSuccessOk) {
-        filterSuccessOk.addEventListener('click', function() {
-            closeModal(filterSuccessModal);
         });
     }
     document.querySelectorAll('[data-close-modal]').forEach(function(button) {
