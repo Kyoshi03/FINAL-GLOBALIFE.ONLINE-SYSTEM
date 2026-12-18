@@ -80,7 +80,6 @@ appointment_init_queue_schema($conn);
 
 $where = [
     'q.patient_id = ?',
-    "q.queue_type = 'walk_in'",
     "q.status IN ('completed', 'cancelled')",
 ];
 $types = 'i';
@@ -119,7 +118,7 @@ $totalPages = max(1, (int) ceil($totalRecords / $pageSize));
 $historyPage = min($historyPage, $totalPages);
 $offset = ($historyPage - 1) * $pageSize;
 
-$historySql = "SELECT q.queue_number, q.service, q.queue_date, q.time_called, q.completed_at, q.status
+$historySql = "SELECT q.queue_number, q.queue_type, q.service, q.queue_date, q.time_called, q.completed_at, q.status
     FROM clinic_queue q
     WHERE {$whereSql}
     ORDER BY COALESCE(q.completed_at, q.time_called, q.time_added) DESC, q.id DESC
@@ -300,7 +299,7 @@ include __DIR__ . '/includes/header.php';
         </div>
     </div>
 
-    <section class="appointments-table-wrapper" aria-label="Walk-in queue history">
+    <section class="appointments-table-wrapper" aria-label="Queue history">
         <?php if (empty($queueHistory)): ?>
             <div class="filter-empty">
                 <strong>No queue records found for the selected period.</strong>
@@ -324,7 +323,7 @@ include __DIR__ . '/includes/header.php';
                                 <td class="queue-number" data-label="Queue No."><?php echo htmlspecialchars((string) ($queueRow['queue_number'] ?? '--')); ?></td>
                                 <td class="appointment-schedule-cell queue-schedule-cell" data-label="Schedule">
                                     <strong><?php echo htmlspecialchars(patient_queue_history_date_label($queueRow['queue_date'] ?? null)); ?></strong>
-                                    <span>Walk-in visit</span>
+                                    <span><?php echo htmlspecialchars(($queueRow['queue_type'] ?? '') === 'online' ? 'Online visit' : 'Walk-in visit'); ?></span>
                                 </td>
                                 <td class="queue-service" data-label="Service"><?php echo htmlspecialchars((string) ($queueRow['service'] ?? 'General Consultation')); ?></td>
                                 <td class="queue-muted queue-time-called-cell" data-label="Time Called"><?php echo htmlspecialchars(patient_queue_history_time_label($queueRow['time_called'] ?? null)); ?></td>

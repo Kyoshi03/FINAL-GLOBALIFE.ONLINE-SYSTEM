@@ -793,13 +793,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['queue_action'])) {
     if ($queueAction === 'call_next_type') {
         $queueType = (string) ($_POST['queue_type'] ?? 'walk_in');
         $queueType = $queueType === 'online' ? 'online' : 'walk_in';
-        $safeToday = $conn->real_escape_string($today);
-        $safeType = $conn->real_escape_string($queueType);
-        $servingCount = queue_count_query($conn, "SELECT COUNT(*) AS total FROM clinic_queue WHERE queue_date = '{$safeToday}' AND queue_type = '{$safeType}' AND status = 'serving'");
-        if ($servingCount > 0) {
-            $_SESSION['error'] = 'Finish the current ' . queue_type_label($queueType) . ' patient before calling next.';
+        $conn->begin_transaction();
+        queue_priority_ensure_day($conn, $today);
+        $phaseLockStmt = $conn->prepare("SELECT queue_date
+            FROM clinic_queue_priority
+            WHERE queue_date = ?
+            LIMIT 1 FOR UPDATE");
+        $phaseLockStmt->bind_param('s', $today);
+        $phaseLockStmt->execute();
+        $phaseLockStmt->get_result()->fetch_assoc();
+        $phaseLockStmt->close();
+
+        $servingStmt = $conn->prepare("SELECT id
+            FROM clinic_queue
+            WHERE queue_date = ? AND status = 'serving'
+            LIMIT 1");
+        $servingStmt->bind_param('s', $today);
+        $servingStmt->execute();
+        $activeServing = $servingStmt->get_result()->fetch_assoc() ?: null;
+        $servingStmt->close();
+
+        if ($activeServing) {
+            $conn->rollback();
+            $_SESSION['error'] = 'Finish the current patient before calling next.';
         } else {
-            $conn->begin_transaction();
             $nextResult = queue_call_specific_type($conn, $today, $queueType, true);
             if (!$nextResult['ok']) {
                 $conn->rollback();

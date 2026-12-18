@@ -922,7 +922,7 @@ function patient_dashboard_queue_snapshot(mysqli $conn, int $patientId): array {
         WHERE q.queue_date = CURDATE()
           AND q.patient_id = ?
           AND q.status IN ('waiting', 'serving')
-          AND (q.queue_type = 'walk_in' OR a.status IN ('confirmed', 'completed'))
+          AND (q.queue_type = 'walk_in' OR a.status = 'confirmed')
         ORDER BY CASE WHEN q.status = 'serving' THEN 0 ELSE 1 END, q.time_added ASC, q.id ASC
         LIMIT 1");
     if (!$activePatientStmt) {
@@ -943,7 +943,7 @@ function patient_dashboard_queue_snapshot(mysqli $conn, int $patientId): array {
         WHERE q.queue_date = CURDATE()
           AND q.queue_type = ?
           AND q.status IN ('waiting', 'serving')
-          AND (q.queue_type = 'walk_in' OR a.status IN ('confirmed', 'completed'))
+          AND (q.queue_type = 'walk_in' OR a.status = 'confirmed')
         ORDER BY q.time_added ASC, q.id ASC");
     if (!$queueStmt) {
         return $empty;
@@ -1147,10 +1147,9 @@ $appointmentHistory = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
 $stmt->close();
 
 $queueHistory = [];
-$stmt = $conn->prepare("SELECT queue_number, service, queue_date, status
+$stmt = $conn->prepare("SELECT queue_number, queue_type, service, queue_date, status
     FROM clinic_queue
     WHERE patient_id = ?
-      AND queue_type = 'walk_in'
       AND status = 'completed'
     ORDER BY completed_at DESC, id DESC
     LIMIT 3");
