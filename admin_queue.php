@@ -1322,18 +1322,22 @@ body { background:#f4f9fd; color:#10233f; }
 .queue-sections .queue-table.unified-queue-table th:nth-child(7), .queue-sections .queue-table.unified-queue-table td:nth-child(7) { width:10% !important; min-width:0 !important; text-align:center; }
 .queue-sections .queue-table.unified-queue-table th:nth-child(8), .queue-sections .queue-table.unified-queue-table td:nth-child(8) { width:10% !important; min-width:0 !important; text-align:center; }
 .queue-sections .queue-table.queue-action-table { min-width:900px !important; table-layout:fixed; }
-.queue-sections .queue-table-wrap { overflow-x:auto; }
-.queue-sections .queue-table.queue-action-table th, .queue-sections .queue-table.queue-action-table td { min-width:0 !important; vertical-align:middle; }
+.queue-sections .queue-table-wrap { overflow-x:hidden; }
+.queue-sections .queue-table.queue-action-table { width:100%; min-width:0 !important; }
+.queue-sections .queue-table.queue-action-table th, .queue-sections .queue-table.queue-action-table td { min-width:0 !important; padding:10px 6px; vertical-align:middle; }
 .queue-sections .queue-table.queue-action-table th:nth-child(1), .queue-sections .queue-table.queue-action-table td:nth-child(1) { width:4% !important; }
-.queue-sections .queue-table.queue-action-table th:nth-child(2), .queue-sections .queue-table.queue-action-table td:nth-child(2) { width:10% !important; }
-.queue-sections .queue-table.queue-action-table th:nth-child(3), .queue-sections .queue-table.queue-action-table td:nth-child(3) { width:18% !important; }
-.queue-sections .queue-table.queue-action-table th:nth-child(4), .queue-sections .queue-table.queue-action-table td:nth-child(4) { width:20% !important; }
+.queue-sections .queue-table.queue-action-table th:nth-child(2), .queue-sections .queue-table.queue-action-table td:nth-child(2) { width:9% !important; }
+.queue-sections .queue-table.queue-action-table th:nth-child(3), .queue-sections .queue-table.queue-action-table td:nth-child(3) { width:17% !important; }
+.queue-sections .queue-table.queue-action-table th:nth-child(4), .queue-sections .queue-table.queue-action-table td:nth-child(4) { width:19% !important; }
 .queue-sections .queue-table.queue-action-table th:nth-child(5), .queue-sections .queue-table.queue-action-table td:nth-child(5) { width:12% !important; }
-.queue-sections .queue-table.queue-action-table th:nth-child(6), .queue-sections .queue-table.queue-action-table td:nth-child(6) { width:9% !important; text-align:center; }
+.queue-sections .queue-table.queue-action-table th:nth-child(6), .queue-sections .queue-table.queue-action-table td:nth-child(6) { width:8% !important; text-align:center; }
 .queue-sections .queue-table.queue-action-table th:nth-child(7), .queue-sections .queue-table.queue-action-table td:nth-child(7) { width:9% !important; text-align:center; }
 .queue-sections .queue-table.queue-action-table th:nth-child(8), .queue-sections .queue-table.queue-action-table td:nth-child(8) { width:8% !important; text-align:center; }
-.queue-sections .queue-table.queue-action-table th:nth-child(9), .queue-sections .queue-table.queue-action-table td:nth-child(9) { width:10% !important; text-align:center; }
-.queue-sections .queue-table.queue-action-table .queue-row-actions .btn { width:58px; min-width:58px; min-height:32px; padding:5px 7px; font-size:.7rem; }
+.queue-sections .queue-table.queue-action-table th:nth-child(9), .queue-sections .queue-table.queue-action-table td:nth-child(9) { width:14% !important; text-align:center; }
+.queue-sections .queue-table.queue-action-table th { font-size:.64rem; letter-spacing:.035em; }
+.queue-sections .queue-table.queue-action-table td { font-size:.78rem; }
+.queue-sections .queue-table.queue-action-table .badge { max-width:100%; padding:3px 5px; font-size:.58rem; letter-spacing:.02em; }
+.queue-sections .queue-table.queue-action-table .queue-row-actions .btn { width:52px; min-width:52px; min-height:30px; padding:4px 5px; font-size:.68rem; }
 .queue-pagination { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:7px; padding:12px 14px 14px; border-top:1px solid #e6eef4; background:#fbfdff; }
 .queue-page-btn { min-width:36px; min-height:36px; border:1px solid #dce8ef; border-radius:7px; padding:6px 10px; background:#fff; color:#0b4f80; cursor:pointer; font:inherit; font-size:.875rem; font-weight:800; }
 .queue-page-btn:hover:not(:disabled) { border-color:#0f7cc2; color:#0066cc; }
