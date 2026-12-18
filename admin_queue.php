@@ -1127,7 +1127,9 @@ $queueStmt = $conn->prepare("SELECT q.*, {$patientNameSql} AS patient_name, p.ph
     JOIN users p ON p.id = q.patient_id
     LEFT JOIN appointments linked_appointment ON linked_appointment.id = q.appointment_id
     WHERE q.queue_date = ?
-      AND (q.queue_type = 'walk_in' OR linked_appointment.status IN ('confirmed', 'completed'))
+      AND (q.queue_type = 'walk_in'
+           OR linked_appointment.status = 'confirmed'
+           OR q.status IN ('completed', 'cancelled'))
     ORDER BY CASE q.status WHEN 'serving' THEN 0 WHEN 'waiting' THEN 1 ELSE 2 END,
              CASE WHEN q.status = 'waiting' AND q.time_called IS NULL THEN 0 ELSE 1 END,
              CASE WHEN q.queue_type = 'walk_in' THEN 0 ELSE 1 END,

@@ -904,6 +904,69 @@ if ($profileGender === '' && $profileGenderRaw !== '') {
 appointment_init_queue_schema($conn);
 appointment_reschedule_init_schema($conn);
 
+function patient_dashboard_queue_order(array $rows, string $phaseType, int $phaseCount): array {
+    $phaseType = $phaseType === 'online' ? 'online' : 'walk_in';
+    $phaseCount = max(0, $phaseCount);
+    $servingRows = [];
+    $waitingRows = [];
+    foreach ($rows as $row) {
+        if (($row['status'] ?? '') === 'serving') {
+            $servingRows[] = $row;
+        } else {
+            $waitingRows[] = $row;
+        }
+    }
+
+    $sortRows = static function (array &$queueRows): void {
+        usort($queueRows, static function (array $left, array $right): int {
+            $leftPriority = trim((string) ($left['priority_type'] ?? '')) === '' ? 1 : 0;
+            $rightPriority = trim((string) ($right['priority_type'] ?? '')) === '' ? 1 : 0;
+            return [$leftPriority, (string) ($left['time_added'] ?? ''), (int) ($left['id'] ?? 0)]
+                <=> [$rightPriority, (string) ($right['time_added'] ?? ''), (int) ($right['id'] ?? 0)];
+        });
+    };
+
+    $sortRows($servingRows);
+    $sortRows($waitingRows);
+    $orderedRows = $servingRows;
+    $waitingGroups = [
+        array_values(array_filter($waitingRows, static fn(array $row): bool => empty($row['time_called']))),
+        array_values(array_filter($waitingRows, static fn(array $row): bool => !empty($row['time_called']))),
+    ];
+
+    foreach ($waitingGroups as $groupIndex => $waitingGroup) {
+        if ($waitingGroup === []) {
+            // Call Next resets a fully idle cycle to walk-in priority.
+            if ($groupIndex === 0) {
+                $phaseType = 'walk_in';
+                $phaseCount = 0;
+            }
+            continue;
+        }
+        $byType = ['walk_in' => [], 'online' => []];
+        foreach ($waitingGroup as $row) {
+            $type = ($row['queue_type'] ?? '') === 'online' ? 'online' : 'walk_in';
+            $byType[$type][] = $row;
+        }
+
+        while ($byType['walk_in'] !== [] || $byType['online'] !== []) {
+            if ($phaseCount >= 5) {
+                $phaseType = $phaseType === 'online' ? 'walk_in' : 'online';
+                $phaseCount = 0;
+            }
+            if ($byType[$phaseType] === []) {
+                $phaseType = $phaseType === 'online' ? 'walk_in' : 'online';
+                $phaseCount = 0;
+                continue;
+            }
+            $orderedRows[] = array_shift($byType[$phaseType]);
+            $phaseCount++;
+        }
+    }
+
+    return $orderedRows;
+}
+
 function patient_dashboard_queue_snapshot(mysqli $conn, int $patientId): array {
     $empty = [
         'active' => false,
@@ -937,18 +1000,16 @@ function patient_dashboard_queue_snapshot(mysqli $conn, int $patientId): array {
     }
 
     $queueType = (string) ($patientQueue['queue_type'] ?? 'walk_in');
-    $queueStmt = $conn->prepare("SELECT q.id, q.queue_number, q.priority_type, q.status, q.time_added
+    $queueStmt = $conn->prepare("SELECT q.id, q.queue_type, q.queue_number, q.priority_type, q.status, q.time_added, q.time_called
         FROM clinic_queue q
         LEFT JOIN appointments a ON a.id = q.appointment_id
         WHERE q.queue_date = CURDATE()
-          AND q.queue_type = ?
           AND q.status IN ('waiting', 'serving')
           AND (q.queue_type = 'walk_in' OR a.status = 'confirmed')
         ORDER BY q.time_added ASC, q.id ASC");
     if (!$queueStmt) {
         return $empty;
     }
-    $queueStmt->bind_param('s', $queueType);
     $queueStmt->execute();
     $activeQueue = $queueStmt->get_result()->fetch_all(MYSQLI_ASSOC);
     $queueStmt->close();
@@ -973,12 +1034,22 @@ function patient_dashboard_queue_snapshot(mysqli $conn, int $patientId): array {
         static fn (array $queueRow): bool => ($queueRow['status'] ?? '') === 'waiting'
     )) === count($activeQueue);
 
-    usort($activeQueue, static function (array $left, array $right): int {
-        $leftPriority = trim((string) ($left['priority_type'] ?? '')) === '' ? 1 : 0;
-        $rightPriority = trim((string) ($right['priority_type'] ?? '')) === '' ? 1 : 0;
-        return [$leftPriority, (string) ($left['time_added'] ?? ''), (int) ($left['id'] ?? 0)]
-            <=> [$rightPriority, (string) ($right['time_added'] ?? ''), (int) ($right['id'] ?? 0)];
-    });
+    $phaseType = 'walk_in';
+    $phaseCount = 0;
+    $priorityStateStmt = $conn->prepare("SELECT phase_type, phase_count
+        FROM clinic_queue_priority
+        WHERE queue_date = ?
+        LIMIT 1");
+    if ($priorityStateStmt) {
+        $today = date('Y-m-d');
+        $priorityStateStmt->bind_param('s', $today);
+        $priorityStateStmt->execute();
+        $priorityState = $priorityStateStmt->get_result()->fetch_assoc() ?: [];
+        $priorityStateStmt->close();
+        $phaseType = (string) ($priorityState['phase_type'] ?? 'walk_in');
+        $phaseCount = (int) ($priorityState['phase_count'] ?? 0);
+    }
+    $activeQueue = patient_dashboard_queue_order($activeQueue, $phaseType, $phaseCount);
 
     $nowServing = '--';
     foreach ($activeQueue as $queueRow) {
