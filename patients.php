@@ -566,6 +566,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['profile_action'] ?? '') ==
     $currentProfileStmt->execute();
     $currentProfileRow = $currentProfileStmt->get_result()->fetch_assoc() ?: [];
     $currentProfileStmt->close();
+    // Registered name parts are fixed after account creation.
+    $firstName = patient_profile_normalize_name_part((string) ($currentProfileRow['first_name'] ?? ''), true, false);
+    $middleName = patient_profile_normalize_name_part((string) ($currentProfileRow['middle_name'] ?? ''), false, true);
+    $lastName = patient_profile_normalize_name_part((string) ($currentProfileRow['last_name'] ?? ''), true, false);
+    $suffix = patient_profile_normalize_name_part((string) ($currentProfileRow['suffix'] ?? ''), false, true);
+    $displayName = patientProfileBuildFullNameFromParts([
+        'first_name' => $firstName,
+        'middle_name' => $middleName,
+        'last_name' => $lastName,
+        'suffix' => $suffix,
+    ]);
     $currentProfileGenderRaw = trim((string) ($currentProfileRow['gender'] ?? ''));
     $currentProfileGenderValue = strtolower($currentProfileGenderRaw);
     $currentProfileGender = match ($currentProfileGenderValue) {
@@ -6106,23 +6117,23 @@ include 'includes/header.php';
                         <div class="profile-form-grid">
                             <div class="profile-field">
                                 <label for="modal_first_name">First name</label>
-                                <input type="text" id="modal_first_name" name="first_name" maxlength="40" value="<?php echo htmlspecialchars($profileNameParts['first_name'] ?? ''); ?>" placeholder="Juan" required>
-                                <span class="field-hint">15 letters max. <span id="modalFirstNameCounter">0/<?php echo PATIENT_PROFILE_NAME_PART_MAX; ?></span></span>
+                                <input type="text" id="modal_first_name" name="first_name" maxlength="40" value="<?php echo htmlspecialchars($profileNameParts['first_name'] ?? ''); ?>" placeholder="Juan" required readonly aria-readonly="true">
+                                <span class="field-hint">Registered name cannot be changed.</span>
                             </div>
                             <div class="profile-field">
                                 <label for="modal_middle_name">Middle name / initial <span class="optional">(optional)</span></label>
-                                <input type="text" id="modal_middle_name" name="middle_name" maxlength="4" value="<?php echo htmlspecialchars($profileNameParts['middle_name'] ?? ''); ?>" placeholder="M">
-                                <span class="field-hint">1 letter only. <span id="modalMiddleNameCounter">0/<?php echo PATIENT_PROFILE_MIDDLE_NAME_MAX; ?></span></span>
+                                <input type="text" id="modal_middle_name" name="middle_name" maxlength="4" value="<?php echo htmlspecialchars($profileNameParts['middle_name'] ?? ''); ?>" placeholder="M" readonly aria-readonly="true">
+                                <span class="field-hint">Registered name cannot be changed.</span>
                             </div>
                             <div class="profile-field">
                                 <label for="modal_last_name">Last name</label>
-                                <input type="text" id="modal_last_name" name="last_name" maxlength="40" value="<?php echo htmlspecialchars($profileNameParts['last_name'] ?? ''); ?>" placeholder="Dela Cruz" required>
-                                <span class="field-hint">15 letters max. <span id="modalLastNameCounter">0/<?php echo PATIENT_PROFILE_NAME_PART_MAX; ?></span></span>
+                                <input type="text" id="modal_last_name" name="last_name" maxlength="40" value="<?php echo htmlspecialchars($profileNameParts['last_name'] ?? ''); ?>" placeholder="Dela Cruz" required readonly aria-readonly="true">
+                                <span class="field-hint">Registered name cannot be changed.</span>
                             </div>
                             <div class="profile-field">
                                 <label for="modal_suffix">Suffix <span class="optional">(optional)</span></label>
-                                <input type="text" id="modal_suffix" name="suffix" maxlength="6" value="<?php echo htmlspecialchars($profileNameParts['suffix'] ?? ''); ?>" placeholder="Jr">
-                                <span class="field-hint">3 letters max. <span id="modalSuffixCounter">0/<?php echo PATIENT_PROFILE_SUFFIX_MAX; ?></span></span>
+                                <input type="text" id="modal_suffix" name="suffix" maxlength="6" value="<?php echo htmlspecialchars($profileNameParts['suffix'] ?? ''); ?>" placeholder="Jr" readonly aria-readonly="true">
+                                <span class="field-hint">Registered name cannot be changed.</span>
                             </div>
                             <div class="profile-field">
                                 <label for="modal_email">Email</label>
