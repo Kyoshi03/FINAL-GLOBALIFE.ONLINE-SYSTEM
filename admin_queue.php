@@ -358,7 +358,7 @@ function queue_status_label(?string $status): string {
 }
 
 function queue_priority_limit(string $type): int {
-    return $type === 'online' ? 10 : 20;
+    return 5;
 }
 
 function queue_priority_other_type(string $type): string {
@@ -409,6 +409,21 @@ function queue_priority_call_next(mysqli $conn, string $date, bool $allowStillWa
         $stateStmt->execute();
         $state = $stateStmt->get_result()->fetch_assoc() ?: ['phase_type' => 'walk_in', 'phase_count' => 0];
         $stateStmt->close();
+
+        // The phase row is the mutex for Call Next. Check the active row only
+        // after acquiring it so two simultaneous requests cannot call twice.
+        $servingStmt = $conn->prepare("SELECT id
+            FROM clinic_queue
+            WHERE queue_date = ? AND status = 'serving'
+            LIMIT 1");
+        $servingStmt->bind_param('s', $date);
+        $servingStmt->execute();
+        $activeServing = $servingStmt->get_result()->fetch_assoc() ?: null;
+        $servingStmt->close();
+        if ($activeServing) {
+            return ['ok' => false, 'busy' => true, 'queue_id' => 0, 'queue_type' => '', 'queue_number' => ''];
+        }
+
         $phaseType = (string) ($state['phase_type'] ?? 'walk_in');
         $phaseCount = (int) ($state['phase_count'] ?? 0);
 
@@ -431,9 +446,9 @@ function queue_priority_call_next(mysqli $conn, string $date, bool $allowStillWa
                 $called = $callStmt->affected_rows > 0;
                 $callStmt->close();
                 if ($called) {
-                    queue_priority_update($conn, $date, $phaseType, $phaseCount + 1);
                     return [
                         'ok' => true,
+                        'busy' => false,
                         'queue_id' => $queueId,
                         'queue_type' => $phaseType,
                         'queue_number' => (string) ($candidate['queue_number'] ?? ''),
@@ -447,7 +462,31 @@ function queue_priority_call_next(mysqli $conn, string $date, bool $allowStillWa
         }
     }
 
-    return ['ok' => false, 'queue_id' => 0, 'queue_type' => '', 'queue_number' => ''];
+    // When the whole queue is idle, start the next cycle with walk-ins again.
+    queue_priority_update($conn, $date, 'walk_in', 0);
+    return ['ok' => false, 'busy' => false, 'queue_id' => 0, 'queue_type' => '', 'queue_number' => ''];
+}
+
+function queue_priority_record_completion(mysqli $conn, string $date, string $completedType): void {
+    queue_priority_ensure_day($conn, $date);
+    $stateStmt = $conn->prepare("SELECT phase_type, phase_count
+        FROM clinic_queue_priority
+        WHERE queue_date = ?
+        LIMIT 1
+        FOR UPDATE");
+    $stateStmt->bind_param('s', $date);
+    $stateStmt->execute();
+    $state = $stateStmt->get_result()->fetch_assoc() ?: null;
+    $stateStmt->close();
+
+    $phaseType = (string) ($state['phase_type'] ?? 'walk_in');
+    $phaseCount = (int) ($state['phase_count'] ?? 0);
+    if ($phaseType !== $completedType) {
+        queue_priority_update($conn, $date, $completedType, 1);
+        return;
+    }
+
+    queue_priority_update($conn, $date, $phaseType, min(queue_priority_limit($phaseType), $phaseCount + 1));
 }
 
 function queue_call_specific_type(mysqli $conn, string $date, string $type, bool $allowStillWaiting): array {
@@ -734,22 +773,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['queue_action'])) {
     }
 
     if ($queueAction === 'call_next') {
-        $safeToday = $conn->real_escape_string($today);
-        $servingCount = queue_count_query($conn, "SELECT COUNT(*) AS total FROM clinic_queue WHERE queue_date = '{$safeToday}' AND status = 'serving'");
-        if ($servingCount > 0) {
-            $_SESSION['error'] = 'Finish the current patient before calling next.';
+        $conn->begin_transaction();
+        $nextResult = queue_priority_call_next($conn, $today, true);
+        if (!$nextResult['ok']) {
+            $conn->rollback();
+            $_SESSION['error'] = !empty($nextResult['busy'])
+                ? 'Finish the current patient before calling next.'
+                : 'No waiting patient is available. The Waiting queue remains below.';
         } else {
-            $conn->begin_transaction();
-            $nextResult = queue_priority_call_next($conn, $today, true);
-            if (!$nextResult['ok']) {
-                $conn->rollback();
-                $_SESSION['error'] = 'No other waiting patient is available. The Waiting queue remains below.';
-            } else {
-                $conn->commit();
-                $_SESSION['queue_voice_number'] = (string) ($nextResult['queue_number'] ?? '');
-                $_SESSION['queue_voice_type'] = (string) ($nextResult['queue_type'] ?? '');
-                $_SESSION['success'] = 'Next ' . queue_type_label($nextResult['queue_type']) . ' patient is now serving.';
-            }
+            $conn->commit();
+            $_SESSION['queue_voice_number'] = (string) ($nextResult['queue_number'] ?? '');
+            $_SESSION['queue_voice_type'] = (string) ($nextResult['queue_type'] ?? '');
+            $_SESSION['success'] = 'Next ' . queue_type_label($nextResult['queue_type']) . ' patient is now serving.';
         }
         header('Location: admin_queue');
         exit();
@@ -905,6 +940,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['queue_action'])) {
                         $completionError = 'The linked online appointment could not be marked as completed.';
                     }
                 }
+            }
+
+            if ($completionError === '') {
+                queue_priority_record_completion($conn, $today, (string) ($queueRow['queue_type'] ?? 'walk_in'));
             }
         }
 
@@ -1068,6 +1107,7 @@ $queueStmt->close();
 
 $walkInQueue = [];
 $onlineQueue = [];
+$waitingQueue = [];
 $stillWaitingQueue = [];
 $completedQueue = [];
 $nowServingWalkIn = null;
@@ -1089,12 +1129,14 @@ foreach ($queueRows as $queueRow) {
     }
     if (($queueRow['status'] ?? '') === 'waiting' && !empty($queueRow['time_called'])) {
         $stillWaitingQueue[] = $queueRow;
-        continue;
     }
-    if (($queueRow['queue_type'] ?? '') === 'online') {
-        $onlineQueue[] = $queueRow;
-    } else {
-        $walkInQueue[] = $queueRow;
+    if (($queueRow['status'] ?? '') === 'waiting') {
+        $waitingQueue[] = $queueRow;
+        if (($queueRow['queue_type'] ?? '') === 'online') {
+            $onlineQueue[] = $queueRow;
+        } else {
+            $walkInQueue[] = $queueRow;
+        }
     }
 }
 usort($stillWaitingQueue, static function (array $left, array $right): int {
@@ -1111,6 +1153,27 @@ usort($stillWaitingQueue, static function (array $left, array $right): int {
 });
 $walkInWaitingCount = count(array_filter($walkInQueue, static fn($row) => ($row['status'] ?? '') === 'waiting'));
 $onlineWaitingCount = count(array_filter($onlineQueue, static fn($row) => ($row['status'] ?? '') === 'waiting'));
+$waitingQueue = array_values(array_filter($waitingQueue, static fn($row) => ($row['status'] ?? '') === 'waiting'));
+usort($waitingQueue, static function (array $left, array $right): int {
+    $leftType = ($left['queue_type'] ?? '') === 'walk_in' ? 0 : 1;
+    $rightType = ($right['queue_type'] ?? '') === 'walk_in' ? 0 : 1;
+    if ($leftType !== $rightType) {
+        return $leftType <=> $rightType;
+    }
+    $leftPriority = queue_priority_is_priority($left['priority_type'] ?? '') ? 0 : 1;
+    $rightPriority = queue_priority_is_priority($right['priority_type'] ?? '') ? 0 : 1;
+    if ($leftPriority !== $rightPriority) {
+        return $leftPriority <=> $rightPriority;
+    }
+    return [
+        (string) ($left['time_added'] ?? '9999-12-31 23:59:59'),
+        (int) ($left['id'] ?? 0),
+    ] <=> [
+        (string) ($right['time_added'] ?? '9999-12-31 23:59:59'),
+        (int) ($right['id'] ?? 0),
+    ];
+});
+$waitingQueueCount = count($waitingQueue);
 $stillWaitingCount = count($stillWaitingQueue);
 
 $conn->close();
@@ -1195,6 +1258,17 @@ body { background:#f4f9fd; color:#10233f; }
 .queue-sections .still-waiting-table th:nth-child(9), .queue-sections .still-waiting-table td:nth-child(9) { width:11%; min-width:74px; padding-right:6px; padding-left:6px; text-align:center; white-space:nowrap; }
 .queue-sections .queue-table:not(.still-waiting-table) td:nth-child(7) .badge, .queue-sections .still-waiting-table td:nth-child(8) .badge { padding:3px 7px; font-size:.64rem; white-space:nowrap; }
 .queue-table th:last-child, .queue-table td:last-child { text-align:center; }
+.unified-queue-table { min-width:780px; table-layout:fixed; }
+.unified-queue-table th, .unified-queue-table td { vertical-align:middle; }
+.unified-queue-table th:nth-child(1), .unified-queue-table td:nth-child(1) { width:5%; }
+.unified-queue-table th:nth-child(2), .unified-queue-table td:nth-child(2) { width:12%; }
+.unified-queue-table th:nth-child(3), .unified-queue-table td:nth-child(3) { width:18%; }
+.unified-queue-table th:nth-child(4), .unified-queue-table td:nth-child(4) { width:22%; }
+.unified-queue-table th:nth-child(5), .unified-queue-table td:nth-child(5) { width:13%; }
+.unified-queue-table th:nth-child(6), .unified-queue-table td:nth-child(6) { width:10%; }
+.unified-queue-table th:nth-child(7), .unified-queue-table td:nth-child(7) { width:10%; }
+.unified-queue-table th:nth-child(8), .unified-queue-table td:nth-child(8) { width:10%; }
+.unified-queue-table td:nth-child(6), .unified-queue-table td:nth-child(7), .unified-queue-table td:nth-child(8) { text-align:center; }
 .queue-row-actions { display:flex; align-items:center; justify-content:center; width:100%; min-height:34px; gap:6px; }
 .queue-row-actions form { display:flex; align-items:center; justify-content:center; width:100%; }
 .queue-row-actions .btn { width:58px; min-width:58px; min-height:32px; padding:5px 8px; font-size:.74rem; white-space:nowrap; }
@@ -1219,6 +1293,15 @@ body { background:#f4f9fd; color:#10233f; }
 .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) th:nth-child(7), .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) td:nth-child(7), .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) th:nth-child(8), .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) td:nth-child(8) { border-left:1px solid #eef3f6; }
 .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) th, .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) td { width:12.5%; padding-left:8px; padding-right:8px; vertical-align:middle; }
 .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) th:nth-child(1), .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) td:nth-child(1), .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) th:nth-child(2), .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) td:nth-child(2), .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) th:nth-child(3), .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) td:nth-child(3), .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) th:nth-child(4), .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) td:nth-child(4), .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) th:nth-child(5), .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) td:nth-child(5), .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) th:nth-child(6), .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) td:nth-child(6), .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) th:nth-child(7), .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) td:nth-child(7), .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) th:nth-child(8), .queue-sections .queue-table:is(.walk-in-queue-table, .online-queue-table) td:nth-child(8) { width:12.5%; }
+.queue-sections .queue-table.unified-queue-table { min-width:780px !important; table-layout:fixed; }
+.queue-sections .queue-table.unified-queue-table th:nth-child(1), .queue-sections .queue-table.unified-queue-table td:nth-child(1) { width:5% !important; min-width:0 !important; }
+.queue-sections .queue-table.unified-queue-table th:nth-child(2), .queue-sections .queue-table.unified-queue-table td:nth-child(2) { width:12% !important; min-width:0 !important; }
+.queue-sections .queue-table.unified-queue-table th:nth-child(3), .queue-sections .queue-table.unified-queue-table td:nth-child(3) { width:18% !important; min-width:0 !important; }
+.queue-sections .queue-table.unified-queue-table th:nth-child(4), .queue-sections .queue-table.unified-queue-table td:nth-child(4) { width:22% !important; min-width:0 !important; }
+.queue-sections .queue-table.unified-queue-table th:nth-child(5), .queue-sections .queue-table.unified-queue-table td:nth-child(5) { width:13% !important; min-width:0 !important; }
+.queue-sections .queue-table.unified-queue-table th:nth-child(6), .queue-sections .queue-table.unified-queue-table td:nth-child(6) { width:10% !important; min-width:0 !important; text-align:center; }
+.queue-sections .queue-table.unified-queue-table th:nth-child(7), .queue-sections .queue-table.unified-queue-table td:nth-child(7) { width:10% !important; min-width:0 !important; text-align:center; }
+.queue-sections .queue-table.unified-queue-table th:nth-child(8), .queue-sections .queue-table.unified-queue-table td:nth-child(8) { width:10% !important; min-width:0 !important; text-align:center; }
 .queue-pagination { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:7px; padding:12px 14px 14px; border-top:1px solid #e6eef4; background:#fbfdff; }
 .queue-page-btn { min-width:36px; min-height:36px; border:1px solid #dce8ef; border-radius:7px; padding:6px 10px; background:#fff; color:#0b4f80; cursor:pointer; font:inherit; font-size:.875rem; font-weight:800; }
 .queue-page-btn:hover:not(:disabled) { border-color:#0f7cc2; color:#0066cc; }
@@ -1878,168 +1961,55 @@ include 'includes/header.php';
                 Add to Queue
             </button>
         </div>
-        <p class="queue-priority-note">Calling order: priority patients are called before regular patients within each queue. Priority patients with the same status follow time added.</p>
+        <p class="queue-priority-note">Calling order: walk-in patients are served first in batches of up to five completed patients, then online patients. The same order alternates while both queues have waiting patients.</p>
 
         <div class="queue-layout">
             <div class="queue-sections">
                 <section class="queue-card">
                     <h2>
                         <span class="queue-title-text">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"/><path d="M8 22l2-7-3-2 2-5h4l2 5 3 2"/><path d="m14 15 2 7"/></svg>
-                            Walk-in Queue
-                        </span>
-                        <span class="queue-count-pill"><?php echo (int) $walkInWaitingCount; ?> waiting</span>
-                    </h2>
-                    <?php if (empty($walkInQueue)): ?>
-                        <div class="queue-empty">No walk-in patients waiting.</div>
-                    <?php else: ?>
-                        <div data-queue-pagination data-page-size="5">
-                        <div class="queue-table-wrap">
-                            <table class="queue-table walk-in-queue-table">
-                                <thead><tr><th>#</th><th>Queue No.</th><th>Patient Name</th><th>Service</th><th>Time Added</th><th>Status</th><th>Priority</th><th>Actions</th></tr></thead>
-                                <tbody>
-                                    <?php foreach ($walkInQueue as $index => $queueRow): ?>
-                                        <?php $queueSearchText = strtolower((string) $queueRow['queue_number'] . ' ' . (string) $queueRow['patient_name'] . ' ' . (string) ($queueRow['service'] ?? '') . ' ' . (string) ($queueRow['status'] ?? '')); ?>
-                                        <tr data-page-row data-table-search="<?php echo htmlspecialchars($queueSearchText, ENT_QUOTES, 'UTF-8'); ?>">
-                                            <td><?php echo $index + 1; ?></td>
-                                            <td class="queue-number"><?php echo htmlspecialchars((string) $queueRow['queue_number']); ?></td>
-                                            <td><?php echo htmlspecialchars((string) $queueRow['patient_name']); ?></td>
-                                            <td><?php echo htmlspecialchars((string) ($queueRow['service'] ?? 'General Consultation')); ?></td>
-                                            <td><?php echo htmlspecialchars(queue_time_label($queueRow['time_added'] ?? null)); ?></td>
-                                            <td><span class="badge <?php echo htmlspecialchars((string) $queueRow['status']); ?>"><?php echo htmlspecialchars(queue_status_label($queueRow['status'] ?? '')); ?></span></td>
-                                            <td><?php echo queue_priority_badges_markup($queueRow['priority_type'] ?? ''); ?></td>
-                                            <td>
-                                                <div class="queue-row-actions">
-                                                    <?php if (($queueRow['status'] ?? '') === 'waiting'): ?>
-                                                    <form method="post" action="admin_queue">
-                                                        <input type="hidden" name="queue_action" value="call_patient">
-                                                        <input type="hidden" name="queue_id" value="<?php echo (int) $queueRow['id']; ?>">
-                                                        <button class="btn secondary" type="button" data-open-queue-confirm data-confirm-title="Call this patient?" data-confirm-message="Are you sure you want to call this patient?" data-confirm-label="Continue">Queue</button>
-                                                    </form>
-                                                    <?php else: ?>
-                                                        <span class="queue-row-current">Now Serving</span>
-                                                    <?php endif; ?>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                </tbody>
-                            </table>
-                        </div>
-                        <div class="queue-empty" data-pagination-empty>No matching walk-in queue records.</div>
-                        <div class="queue-pagination" data-pagination-controls aria-label="Walk-in queue pagination"></div>
-                        </div>
-                    <?php endif; ?>
-                </section>
-
-                <section class="queue-card">
-                    <h2>
-                        <span class="queue-title-text">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/></svg>
-                            Online Queue
-                        </span>
-                        <span class="queue-count-pill"><?php echo (int) $onlineWaitingCount; ?> waiting</span>
-                    </h2>
-                    <?php if (empty($onlineQueue)): ?>
-                        <div class="queue-empty">No online appointments waiting.</div>
-                    <?php else: ?>
-                        <div data-queue-pagination data-page-size="5">
-                        <div class="queue-table-wrap">
-                            <table class="queue-table online-queue-table">
-                                <thead><tr><th>#</th><th>Queue No.</th><th>Patient Name</th><th>Service</th><th>Time Added</th><th>Status</th><th>Priority</th><th>Actions</th></tr></thead>
-                                <tbody>
-                                    <?php foreach ($onlineQueue as $index => $queueRow): ?>
-                                        <?php $queueSearchText = strtolower((string) $queueRow['queue_number'] . ' ' . (string) $queueRow['patient_name'] . ' ' . (string) ($queueRow['service'] ?? '') . ' ' . (string) ($queueRow['status'] ?? '')); ?>
-                                        <tr data-page-row data-table-search="<?php echo htmlspecialchars($queueSearchText, ENT_QUOTES, 'UTF-8'); ?>">
-                                            <td><?php echo $index + 1; ?></td>
-                                            <td class="queue-number"><?php echo htmlspecialchars((string) $queueRow['queue_number']); ?></td>
-                                            <td><?php echo htmlspecialchars((string) $queueRow['patient_name']); ?></td>
-                                            <td><?php echo htmlspecialchars((string) ($queueRow['service'] ?? 'General Consultation')); ?></td>
-                                            <td><?php echo htmlspecialchars(queue_time_label($queueRow['time_added'] ?? null)); ?></td>
-                                            <td><span class="badge <?php echo htmlspecialchars((string) $queueRow['status']); ?>"><?php echo htmlspecialchars(queue_status_label($queueRow['status'] ?? '')); ?></span></td>
-                                            <td><?php echo queue_priority_badges_markup($queueRow['priority_type'] ?? ''); ?></td>
-                                            <td>
-                                                <div class="queue-row-actions">
-                                                    <?php if (($queueRow['status'] ?? '') === 'waiting'): ?>
-                                                    <form method="post" action="admin_queue">
-                                                        <input type="hidden" name="queue_action" value="call_patient">
-                                                        <input type="hidden" name="queue_id" value="<?php echo (int) $queueRow['id']; ?>">
-                                                        <button class="btn secondary" type="button" data-open-queue-confirm data-confirm-title="Call this patient?" data-confirm-message="Are you sure you want to call this patient?" data-confirm-label="Continue">Queue</button>
-                                                    </form>
-                                                    <?php else: ?>
-                                                        <span class="queue-row-current">Now Serving</span>
-                                                    <?php endif; ?>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                </tbody>
-                            </table>
-                        </div>
-                        <div class="queue-empty" data-pagination-empty>No matching online queue records.</div>
-                        <div class="queue-pagination" data-pagination-controls aria-label="Online queue pagination"></div>
-                        </div>
-                    <?php endif; ?>
-                </section>
-
-                <section class="queue-card">
-                    <h2>
-                        <span class="queue-title-text">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1"/><circle cx="9" cy="7" r="3"/><path d="M22 20v-1a4 4 0 0 0-3-3.87M16 4.13a3 3 0 0 1 0 5.74"/></svg>
                             Waiting Queue
                         </span>
-                        <span class="queue-count-pill"><?php echo (int) $stillWaitingCount; ?> waiting</span>
+                        <span class="queue-count-pill"><?php echo (int) $waitingQueueCount; ?> waiting</span>
                     </h2>
-                    <?php if (empty($stillWaitingQueue)): ?>
-                            <div class="queue-empty">No patients are waiting.</div>
+                    <?php if (empty($waitingQueue)): ?>
+                        <div class="queue-empty">No patients are waiting.</div>
                     <?php else: ?>
                         <div data-queue-pagination data-page-size="5">
-                        <div class="queue-table-wrap still-waiting-table-wrap">
-                            <table class="queue-table still-waiting-table">
-                                <thead><tr><th>#</th><th>Queue No.</th><th>Patient Name</th><th>Service</th><th>Waiting Since</th><th>Type</th><th>Status</th><th>Priority</th><th>Actions</th></tr></thead>
-                                <tbody>
-                                    <?php foreach ($stillWaitingQueue as $index => $queueRow): ?>
-                                        <?php $queueSearchText = strtolower((string) $queueRow['queue_number'] . ' ' . (string) $queueRow['patient_name'] . ' ' . (string) ($queueRow['service'] ?? '') . ' ' . queue_type_label($queueRow['queue_type'] ?? '')); ?>
-                                        <tr data-page-row data-table-search="<?php echo htmlspecialchars($queueSearchText, ENT_QUOTES, 'UTF-8'); ?>">
-                                            <td data-label="#"><?php echo $index + 1; ?></td>
-                                            <td data-label="Queue No." class="queue-number"><?php echo htmlspecialchars((string) $queueRow['queue_number']); ?></td>
-                                            <td data-label="Patient Name"><?php echo htmlspecialchars((string) $queueRow['patient_name']); ?></td>
-                                            <td data-label="Service"><?php echo htmlspecialchars((string) ($queueRow['service'] ?? 'General Consultation')); ?></td>
-                                            <td data-label="Waiting Since"><?php echo htmlspecialchars(queue_time_label(($queueRow['still_waiting_at'] ?? '') ?: ($queueRow['time_called'] ?? null))); ?></td>
-                                            <td data-label="Type"><span class="badge <?php echo htmlspecialchars((string) $queueRow['queue_type']); ?>"><?php echo htmlspecialchars(queue_type_label($queueRow['queue_type'] ?? '')); ?></span></td>
-                                            <td data-label="Status"><span class="badge waiting">Waiting</span></td>
-                                            <td data-label="Priority"><?php echo queue_priority_badges_markup($queueRow['priority_type'] ?? ''); ?></td>
-                                            <td data-label="Actions">
-                                                <div class="queue-row-actions">
-                                                    <form method="post" action="admin_queue">
-                                                        <input type="hidden" name="queue_action" value="call_patient">
-                                                        <input type="hidden" name="queue_id" value="<?php echo (int) $queueRow['id']; ?>">
-                                                        <button class="btn secondary" type="button" data-open-queue-confirm data-confirm-title="Call this patient?" data-confirm-message="Are you sure you want to call this patient?" data-confirm-label="Continue">Queue</button>
-                                                    </form>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    <?php endforeach; ?>
-                                </tbody>
-                            </table>
-                        </div>
-                        <div class="queue-empty" data-pagination-empty>No matching still waiting records.</div>
-                        <div class="queue-pagination" data-pagination-controls aria-label="Still waiting queue pagination"></div>
+                            <div class="queue-table-wrap">
+                                <table class="queue-table unified-queue-table">
+                                    <thead><tr><th>#</th><th>Queue No.</th><th>Patient Name</th><th>Service</th><th>Time Added</th><th>Type</th><th>Status</th><th>Priority</th></tr></thead>
+                                    <tbody>
+                                        <?php foreach ($waitingQueue as $index => $queueRow): ?>
+                                            <?php $queueSearchText = strtolower((string) $queueRow['queue_number'] . ' ' . (string) $queueRow['patient_name'] . ' ' . (string) ($queueRow['service'] ?? '') . ' ' . queue_type_label($queueRow['queue_type'] ?? '') . ' ' . (string) ($queueRow['status'] ?? '')); ?>
+                                            <tr data-page-row data-table-search="<?php echo htmlspecialchars($queueSearchText, ENT_QUOTES, 'UTF-8'); ?>">
+                                                <td><?php echo $index + 1; ?></td>
+                                                <td class="queue-number"><?php echo htmlspecialchars((string) $queueRow['queue_number']); ?></td>
+                                                <td><?php echo htmlspecialchars((string) $queueRow['patient_name']); ?></td>
+                                                <td><?php echo htmlspecialchars((string) ($queueRow['service'] ?? 'General Consultation')); ?></td>
+                                                <td><?php echo htmlspecialchars(queue_time_label(($queueRow['still_waiting_at'] ?? '') ?: ($queueRow['time_added'] ?? null))); ?></td>
+                                                <td><span class="badge <?php echo htmlspecialchars((string) $queueRow['queue_type']); ?>"><?php echo htmlspecialchars(queue_type_label($queueRow['queue_type'] ?? '')); ?></span></td>
+                                                <td><span class="badge waiting">Waiting</span></td>
+                                                <td><?php echo queue_priority_badges_markup($queueRow['priority_type'] ?? ''); ?></td>
+                                            </tr>
+                                        <?php endforeach; ?>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <div class="queue-empty" data-pagination-empty>No matching waiting queue records.</div>
+                            <div class="queue-pagination" data-pagination-controls aria-label="Waiting queue pagination"></div>
                         </div>
                     <?php endif; ?>
                 </section>
             </div>
 
-            <aside class="now-serving-stack" aria-label="Now serving queues">
-                <?php foreach ([
-                    ['type' => 'walk_in', 'title' => 'Walk-in Now Serving', 'queue' => $nowServingWalkIn],
-                    ['type' => 'online', 'title' => 'Online Now Serving', 'queue' => $nowServingOnline],
-                ] as $nowServingCard): ?>
-                    <?php $nowServing = $nowServingCard['queue']; ?>
-                    <section class="now-serving-card" aria-label="<?php echo htmlspecialchars($nowServingCard['title']); ?>">
+            <aside class="now-serving-stack" aria-label="Now serving queue">
+                <?php $nowServing = $nowServingWalkIn ?: $nowServingOnline; ?>
+                    <section class="now-serving-card unified-now-serving-card" aria-label="Now Serving">
                         <h2>
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><path d="M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg>
-                            <?php echo htmlspecialchars($nowServingCard['title']); ?>
+                            Now Serving
                         </h2>
                         <?php if ($nowServing): ?>
                             <span class="now-serving-number"><?php echo htmlspecialchars((string) $nowServing['queue_number']); ?></span>
@@ -2076,24 +2046,19 @@ include 'includes/header.php';
                             <span class="now-serving-number">--</span>
                             <span class="now-serving-name">No patient serving</span>
                             <div class="now-serving-details">
-                                <span>Type: <strong><?php echo htmlspecialchars(queue_type_label($nowServingCard['type'])); ?></strong></span>
+                                <span>Priority: <strong>Walk-in first</strong></span>
                                 <span>Status: <strong>Ready</strong></span>
                             </div>
-                            <?php $sameTypeServing = $nowServingCard['type'] === 'online' ? $nowServingOnline !== null : $nowServingWalkIn !== null; ?>
-                            <?php if ($sameTypeServing): ?>
-                                <div class="queue-actions">
-                                    <button class="btn secondary" type="button" disabled>Call Next</button>
-                                </div>
-                            <?php else: ?>
+                            <?php if ($waitingQueueCount > 0): ?>
                                 <form method="post" action="admin_queue">
-                                    <input type="hidden" name="queue_action" value="call_next_type">
-                                    <input type="hidden" name="queue_type" value="<?php echo htmlspecialchars((string) $nowServingCard['type']); ?>">
-                                    <button class="btn" type="button" data-open-queue-confirm data-confirm-title="Are you sure?" data-confirm-message="Are you sure you want to call the next patient?">Call Next</button>
+                                    <input type="hidden" name="queue_action" value="call_next">
+                                    <button class="btn" type="button" data-open-queue-confirm data-confirm-title="Call next patient?" data-confirm-message="The next patient will be selected using the walk-in-first queue order." data-confirm-label="Call Next">Call Next</button>
                                 </form>
+                            <?php else: ?>
+                                <div class="queue-actions"><button class="btn secondary" type="button" disabled>No patients waiting</button></div>
                             <?php endif; ?>
                         <?php endif; ?>
                     </section>
-                <?php endforeach; ?>
             </aside>
         </div>
 
