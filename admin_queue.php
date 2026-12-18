@@ -1129,6 +1129,7 @@ foreach ($queueRows as $queueRow) {
     }
     if (($queueRow['status'] ?? '') === 'waiting' && !empty($queueRow['time_called'])) {
         $stillWaitingQueue[] = $queueRow;
+        continue;
     }
     if (($queueRow['status'] ?? '') === 'waiting') {
         $waitingQueue[] = $queueRow;
@@ -1175,6 +1176,7 @@ usort($waitingQueue, static function (array $left, array $right): int {
 });
 $waitingQueueCount = count($waitingQueue);
 $stillWaitingCount = count($stillWaitingQueue);
+$waitingQueueCount += $stillWaitingCount;
 
 $conn->close();
 
@@ -2014,17 +2016,17 @@ include 'includes/header.php';
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1"/><circle cx="9" cy="7" r="3"/><path d="M22 20v-1a4 4 0 0 0-3-3.87M16 4.13a3 3 0 0 1 0 5.74"/></svg>
                             Waiting Queue
                         </span>
-                        <span class="queue-count-pill"><?php echo (int) $waitingQueueCount; ?> waiting</span>
+                        <span class="queue-count-pill"><?php echo (int) $stillWaitingCount; ?> waiting</span>
                     </h2>
-                    <?php if (empty($waitingQueue)): ?>
-                        <div class="queue-empty">No patients are waiting.</div>
+                    <?php if (empty($stillWaitingQueue)): ?>
+                        <div class="queue-empty">No patients are in the waiting queue.</div>
                     <?php else: ?>
                         <div data-queue-pagination data-page-size="5">
                             <div class="queue-table-wrap">
                                 <table class="queue-table unified-queue-table">
                                     <thead><tr><th>#</th><th>Queue No.</th><th>Patient Name</th><th>Service</th><th>Time Added</th><th>Type</th><th>Status</th><th>Priority</th></tr></thead>
                                     <tbody>
-                                        <?php foreach ($waitingQueue as $index => $queueRow): ?>
+                                        <?php foreach ($stillWaitingQueue as $index => $queueRow): ?>
                                             <?php $queueSearchText = strtolower((string) $queueRow['queue_number'] . ' ' . (string) $queueRow['patient_name'] . ' ' . (string) ($queueRow['service'] ?? '') . ' ' . queue_type_label($queueRow['queue_type'] ?? '') . ' ' . (string) ($queueRow['status'] ?? '')); ?>
                                             <tr data-page-row data-table-search="<?php echo htmlspecialchars($queueSearchText, ENT_QUOTES, 'UTF-8'); ?>">
                                                 <td><?php echo $index + 1; ?></td>
