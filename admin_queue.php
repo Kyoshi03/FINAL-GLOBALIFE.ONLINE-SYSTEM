@@ -1965,43 +1965,48 @@ include 'includes/header.php';
 
         <div class="queue-layout">
             <div class="queue-sections">
-                <section class="queue-card">
-                    <h2>
-                        <span class="queue-title-text">
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 20v-1a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v1"/><circle cx="9" cy="7" r="3"/><path d="M22 20v-1a4 4 0 0 0-3-3.87M16 4.13a3 3 0 0 1 0 5.74"/></svg>
-                            Waiting Queue
-                        </span>
-                        <span class="queue-count-pill"><?php echo (int) $waitingQueueCount; ?> waiting</span>
-                    </h2>
-                    <?php if (empty($waitingQueue)): ?>
-                        <div class="queue-empty">No patients are waiting.</div>
-                    <?php else: ?>
-                        <div data-queue-pagination data-page-size="5">
-                            <div class="queue-table-wrap">
-                                <table class="queue-table unified-queue-table">
-                                    <thead><tr><th>#</th><th>Queue No.</th><th>Patient Name</th><th>Service</th><th>Time Added</th><th>Type</th><th>Status</th><th>Priority</th></tr></thead>
-                                    <tbody>
-                                        <?php foreach ($waitingQueue as $index => $queueRow): ?>
-                                            <?php $queueSearchText = strtolower((string) $queueRow['queue_number'] . ' ' . (string) $queueRow['patient_name'] . ' ' . (string) ($queueRow['service'] ?? '') . ' ' . queue_type_label($queueRow['queue_type'] ?? '') . ' ' . (string) ($queueRow['status'] ?? '')); ?>
-                                            <tr data-page-row data-table-search="<?php echo htmlspecialchars($queueSearchText, ENT_QUOTES, 'UTF-8'); ?>">
-                                                <td><?php echo $index + 1; ?></td>
-                                                <td class="queue-number"><?php echo htmlspecialchars((string) $queueRow['queue_number']); ?></td>
-                                                <td><?php echo htmlspecialchars((string) $queueRow['patient_name']); ?></td>
-                                                <td><?php echo htmlspecialchars((string) ($queueRow['service'] ?? 'General Consultation')); ?></td>
-                                                <td><?php echo htmlspecialchars(queue_time_label(($queueRow['still_waiting_at'] ?? '') ?: ($queueRow['time_added'] ?? null))); ?></td>
-                                                <td><span class="badge <?php echo htmlspecialchars((string) $queueRow['queue_type']); ?>"><?php echo htmlspecialchars(queue_type_label($queueRow['queue_type'] ?? '')); ?></span></td>
-                                                <td><span class="badge waiting">Waiting</span></td>
-                                                <td><?php echo queue_priority_badges_markup($queueRow['priority_type'] ?? ''); ?></td>
-                                            </tr>
-                                        <?php endforeach; ?>
-                                    </tbody>
-                                </table>
+                <?php foreach ([
+                    ['type' => 'walk_in', 'title' => 'Walk-in Queue', 'icon' => '<path d="M13 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0z"/><path d="M8 22l2-7-3-2 2-5h4l2 5 3 2"/><path d="m14 15 2 7"/>', 'rows' => $walkInQueue, 'count' => $walkInWaitingCount, 'empty' => 'No walk-in patients waiting.'],
+                    ['type' => 'online', 'title' => 'Online Queue', 'icon' => '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18"/><path d="M12 3a14 14 0 0 0 0 18"/>', 'rows' => $onlineQueue, 'count' => $onlineWaitingCount, 'empty' => 'No online appointments waiting.'],
+                ] as $queueSection): ?>
+                    <section class="queue-card">
+                        <h2>
+                            <span class="queue-title-text">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><?php echo $queueSection['icon']; ?></svg>
+                                <?php echo htmlspecialchars($queueSection['title']); ?>
+                            </span>
+                            <span class="queue-count-pill"><?php echo (int) $queueSection['count']; ?> waiting</span>
+                        </h2>
+                        <?php if (empty($queueSection['rows'])): ?>
+                            <div class="queue-empty"><?php echo htmlspecialchars($queueSection['empty']); ?></div>
+                        <?php else: ?>
+                            <div data-queue-pagination data-page-size="5">
+                                <div class="queue-table-wrap">
+                                    <table class="queue-table <?php echo $queueSection['type'] === 'online' ? 'online-queue-table' : 'walk-in-queue-table'; ?>">
+                                        <thead><tr><th>#</th><th>Queue No.</th><th>Patient Name</th><th>Service</th><th>Time Added</th><th>Type</th><th>Status</th><th>Priority</th></tr></thead>
+                                        <tbody>
+                                            <?php foreach ($queueSection['rows'] as $index => $queueRow): ?>
+                                                <?php $queueSearchText = strtolower((string) $queueRow['queue_number'] . ' ' . (string) $queueRow['patient_name'] . ' ' . (string) ($queueRow['service'] ?? '') . ' ' . queue_type_label($queueRow['queue_type'] ?? '') . ' ' . (string) ($queueRow['status'] ?? '')); ?>
+                                                <tr data-page-row data-table-search="<?php echo htmlspecialchars($queueSearchText, ENT_QUOTES, 'UTF-8'); ?>">
+                                                    <td><?php echo $index + 1; ?></td>
+                                                    <td class="queue-number"><?php echo htmlspecialchars((string) $queueRow['queue_number']); ?></td>
+                                                    <td><?php echo htmlspecialchars((string) $queueRow['patient_name']); ?></td>
+                                                    <td><?php echo htmlspecialchars((string) ($queueRow['service'] ?? 'General Consultation')); ?></td>
+                                                    <td><?php echo htmlspecialchars(queue_time_label(($queueRow['still_waiting_at'] ?? '') ?: ($queueRow['time_added'] ?? null))); ?></td>
+                                                    <td><span class="badge <?php echo htmlspecialchars((string) $queueRow['queue_type']); ?>"><?php echo htmlspecialchars(queue_type_label($queueRow['queue_type'] ?? '')); ?></span></td>
+                                                    <td><span class="badge waiting">Waiting</span></td>
+                                                    <td><?php echo queue_priority_badges_markup($queueRow['priority_type'] ?? ''); ?></td>
+                                                </tr>
+                                            <?php endforeach; ?>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="queue-empty" data-pagination-empty>No matching <?php echo strtolower(htmlspecialchars($queueSection['title'])); ?> records.</div>
+                                <div class="queue-pagination" data-pagination-controls aria-label="<?php echo htmlspecialchars($queueSection['title']); ?> pagination"></div>
                             </div>
-                            <div class="queue-empty" data-pagination-empty>No matching waiting queue records.</div>
-                            <div class="queue-pagination" data-pagination-controls aria-label="Waiting queue pagination"></div>
-                        </div>
-                    <?php endif; ?>
-                </section>
+                        <?php endif; ?>
+                    </section>
+                <?php endforeach; ?>
             </div>
 
             <aside class="now-serving-stack" aria-label="Now serving queue">
