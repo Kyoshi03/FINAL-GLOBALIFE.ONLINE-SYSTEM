@@ -586,6 +586,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['profile_action'] ?? '') ==
     };
     // Date of birth is recorded during registration and is not editable from My Profile.
     $dateOfBirth = trim((string) ($currentProfileRow['date_of_birth'] ?? ''));
+    // Civil status is a registered patient record and is not editable from My Profile.
+    $civilStatus = trim((string) ($currentProfileRow['civil_status'] ?? ''));
     $currentEmail = trim((string) ($currentProfileRow['email'] ?? ''));
     $currentPhone = trim((string) ($currentProfileRow['phone'] ?? ''));
     $currentEmailVerified = trim((string) ($currentProfileRow['email_verified_at'] ?? '')) !== '';
@@ -6173,12 +6175,7 @@ include 'includes/header.php';
                             </div>
                             <div class="profile-field">
                                 <label for="modal_civil_status">Civil status</label>
-                                <select id="modal_civil_status" name="civil_status">
-                                    <option value="">Select Civil Status</option>
-                                    <?php foreach (['Single', 'Married', 'Widowed', 'Separated'] as $civilStatusOption): ?>
-                                        <option value="<?php echo htmlspecialchars($civilStatusOption, ENT_QUOTES, 'UTF-8'); ?>" <?php echo (($userDetails['civil_status'] ?? '') === $civilStatusOption) ? 'selected' : ''; ?>><?php echo htmlspecialchars($civilStatusOption); ?></option>
-                                    <?php endforeach; ?>
-                                </select>
+                                <input type="text" id="modal_civil_status" name="civil_status" value="<?php echo htmlspecialchars($userDetails['civil_status'] ?? 'Not provided'); ?>" readonly aria-readonly="true">
                             </div>
                             <div class="profile-field">
                                 <label>Age</label>
