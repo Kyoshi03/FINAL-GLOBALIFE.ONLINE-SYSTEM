@@ -1090,13 +1090,7 @@ function patient_dashboard_queue_snapshot(mysqli $conn, int $patientId): array {
         }
 
         $typePosition = $typePatientIndex + 1;
-        $waitingAhead = 0;
-        foreach (array_slice($typeQueue, 0, $typePatientIndex) as $queueRow) {
-            if (($queueRow['status'] ?? '') === 'waiting') {
-                $waitingAhead++;
-            }
-        }
-        if ($waitingAhead <= 1) {
+        if ($typePatientIndex === 0) {
             $positionLabel = "You're next!";
             $message = "You're next!";
         } else {
