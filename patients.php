@@ -1012,7 +1012,6 @@ function patient_dashboard_queue_snapshot(mysqli $conn, int $patientId): array {
         return $empty;
     }
 
-    $queueType = (string) ($patientQueue['queue_type'] ?? 'walk_in');
     $queueStmt = $conn->prepare("SELECT q.id, q.queue_type, q.queue_number, q.priority_type, q.status, q.time_added, q.time_called
         FROM clinic_queue q
         LEFT JOIN appointments a ON a.id = q.appointment_id
@@ -1071,39 +1070,23 @@ function patient_dashboard_queue_snapshot(mysqli $conn, int $patientId): array {
         $positionLabel = "It's your turn!";
         $message = "It's your turn!";
     } else {
-        // Show the patient's place within their own queue type. Walk-in and
-        // online queues have separate line numbers even though they share the
-        // clinic's serving order.
-        $typeQueue = array_values(array_filter(
-            $activeQueue,
-            static fn (array $queueRow): bool => ($queueRow['queue_type'] ?? '') === $queueType
-        ));
-        $typePatientIndex = null;
-        foreach ($typeQueue as $typeIndex => $queueRow) {
-            if ((int) ($queueRow['id'] ?? 0) === (int) ($patientQueue['id'] ?? 0)) {
-                $typePatientIndex = $typeIndex;
-                break;
-            }
-        }
-        if ($typePatientIndex === null) {
-            return $empty;
-        }
-
-        $typePosition = $typePatientIndex + 1;
-        if ($typePatientIndex === 0) {
+        // Use the combined call order so walk-in and online patients share the
+        // same position sequence, including the active five-patient phase.
+        $position = $patientIndex + 1;
+        if ($patientIndex === 0) {
             $positionLabel = "You're next!";
             $message = "You're next!";
         } else {
             $suffix = 'th';
-            if ($typePosition % 100 < 11 || $typePosition % 100 > 13) {
-                $suffix = match ($typePosition % 10) {
+            if ($position % 100 < 11 || $position % 100 > 13) {
+                $suffix = match ($position % 10) {
                     1 => 'st',
                     2 => 'nd',
                     3 => 'rd',
                     default => 'th',
                 };
             }
-            $positionLabel = $typePosition . $suffix . ' in line';
+            $positionLabel = $position . $suffix . ' in line';
             $message = 'Please wait for your turn.';
         }
     }
