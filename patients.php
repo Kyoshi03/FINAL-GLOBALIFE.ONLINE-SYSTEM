@@ -1070,25 +1070,8 @@ function patient_dashboard_queue_snapshot(mysqli $conn, int $patientId): array {
         $positionLabel = "It's your turn!";
         $message = "It's your turn!";
     } else {
-        // Use the combined call order so walk-in and online patients share the
-        // same position sequence, including the active five-patient phase.
-        $position = $patientIndex + 1;
-        if ($patientIndex === 0) {
-            $positionLabel = "You're next!";
-            $message = "You're next!";
-        } else {
-            $suffix = 'th';
-            if ($position % 100 < 11 || $position % 100 > 13) {
-                $suffix = match ($position % 10) {
-                    1 => 'st',
-                    2 => 'nd',
-                    3 => 'rd',
-                    default => 'th',
-                };
-            }
-            $positionLabel = $position . $suffix . ' in line';
-            $message = 'Please wait for your turn.';
-        }
+        $positionLabel = 'Waiting queue';
+        $message = 'Waiting queue';
     }
 
     return [
