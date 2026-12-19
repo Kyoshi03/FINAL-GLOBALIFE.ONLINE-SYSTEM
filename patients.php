@@ -992,7 +992,7 @@ function patient_dashboard_queue_snapshot(mysqli $conn, int $patientId): array {
         return $empty;
     }
 
-    $activePatientStmt = $conn->prepare("SELECT q.id, q.queue_type, q.queue_number, q.priority_type, q.status, q.time_added
+    $activePatientStmt = $conn->prepare("SELECT q.id, q.queue_type, q.queue_number, q.priority_type, q.status, q.time_added, q.time_called
         FROM clinic_queue q
         LEFT JOIN appointments a ON a.id = q.appointment_id
         WHERE q.queue_date = CURDATE()
@@ -1069,9 +1069,31 @@ function patient_dashboard_queue_snapshot(mysqli $conn, int $patientId): array {
     if ($patientStatus === 'serving') {
         $positionLabel = "It's your turn!";
         $message = "It's your turn!";
-    } else {
+    } elseif (!empty($patientQueue['time_called'])) {
+        // A waiting row with a previous call belongs to the admin's
+        // "Waiting Queue" section after the patient was returned to line.
         $positionLabel = 'Waiting queue';
         $message = 'Waiting queue';
+    } else {
+        // Normal walk-in and online rows use the combined five-patient call
+        // order, so the dashboard position matches the admin queue sequence.
+        $position = $patientIndex + 1;
+        if ($patientIndex === 0) {
+            $positionLabel = "You're next!";
+            $message = "You're next!";
+        } else {
+            $suffix = 'th';
+            if ($position % 100 < 11 || $position % 100 > 13) {
+                $suffix = match ($position % 10) {
+                    1 => 'st',
+                    2 => 'nd',
+                    3 => 'rd',
+                    default => 'th',
+                };
+            }
+            $positionLabel = $position . $suffix . ' in line';
+            $message = 'Please wait for your turn.';
+        }
     }
 
     return [
