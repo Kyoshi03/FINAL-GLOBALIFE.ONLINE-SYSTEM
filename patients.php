@@ -1030,23 +1030,6 @@ function patient_dashboard_queue_snapshot(mysqli $conn, int $patientId): array {
         return $empty;
     }
 
-    $walkInCountStmt = $conn->prepare("SELECT COUNT(*) AS total
-        FROM clinic_queue
-        WHERE queue_date = CURDATE()
-          AND queue_type = 'walk_in'
-          AND status = 'waiting'
-          AND time_called IS NULL");
-    $walkInActiveCount = 0;
-    if ($walkInCountStmt) {
-        $walkInCountStmt->execute();
-        $walkInActiveCount = (int) (($walkInCountStmt->get_result()->fetch_assoc()['total'] ?? 0));
-        $walkInCountStmt->close();
-    }
-    $allActiveQueueWaiting = count(array_filter(
-        $activeQueue,
-        static fn (array $queueRow): bool => ($queueRow['status'] ?? '') === 'waiting'
-    )) === count($activeQueue);
-
     $phaseType = 'walk_in';
     $phaseCount = 0;
     $priorityStateStmt = $conn->prepare("SELECT phase_type, phase_count
@@ -1083,35 +1066,50 @@ function patient_dashboard_queue_snapshot(mysqli $conn, int $patientId): array {
         return $empty;
     }
 
-    $position = $patientIndex + 1;
     $patientStatus = (string) ($patientQueue['status'] ?? 'waiting');
     if ($patientStatus === 'serving') {
         $positionLabel = "It's your turn!";
         $message = "It's your turn!";
     } else {
+        // Show the patient's place within their own queue type. Walk-in and
+        // online queues have separate line numbers even though they share the
+        // clinic's serving order.
+        $typeQueue = array_values(array_filter(
+            $activeQueue,
+            static fn (array $queueRow): bool => ($queueRow['queue_type'] ?? '') === $queueType
+        ));
+        $typePatientIndex = null;
+        foreach ($typeQueue as $typeIndex => $queueRow) {
+            if ((int) ($queueRow['id'] ?? 0) === (int) ($patientQueue['id'] ?? 0)) {
+                $typePatientIndex = $typeIndex;
+                break;
+            }
+        }
+        if ($typePatientIndex === null) {
+            return $empty;
+        }
+
+        $typePosition = $typePatientIndex + 1;
         $waitingAhead = 0;
-        foreach (array_slice($activeQueue, 0, $patientIndex) as $queueRow) {
+        foreach (array_slice($typeQueue, 0, $typePatientIndex) as $queueRow) {
             if (($queueRow['status'] ?? '') === 'waiting') {
                 $waitingAhead++;
             }
         }
-        if ($allActiveQueueWaiting && ($queueType === 'online' || $walkInActiveCount === 0)) {
-            $positionLabel = 'Waiting queue';
-            $message = 'Waiting queue';
-        } elseif ($waitingAhead <= 1) {
+        if ($waitingAhead <= 1) {
             $positionLabel = "You're next!";
             $message = "You're next!";
         } else {
             $suffix = 'th';
-            if ($position % 100 < 11 || $position % 100 > 13) {
-                $suffix = match ($position % 10) {
+            if ($typePosition % 100 < 11 || $typePosition % 100 > 13) {
+                $suffix = match ($typePosition % 10) {
                     1 => 'st',
                     2 => 'nd',
                     3 => 'rd',
                     default => 'th',
                 };
             }
-            $positionLabel = $position . $suffix . ' in line';
+            $positionLabel = $typePosition . $suffix . ' in line';
             $message = 'Please wait for your turn.';
         }
     }
